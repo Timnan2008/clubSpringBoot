@@ -8,6 +8,7 @@ const clubs = [
   { id: 1, clubName: "编程社", clubNameEn: "Programming Club", clubClass: "study", greatClub: true },
   { id: 2, clubName: "校园志愿服务社", clubClass: "service" },
   { id: 3, clubName: "社区服务社", clubClass: "service" },
+  { id: 4, clubName: "合唱社", clubNameEn: "Phonology Choir", clubClass: "creativity" },
 ].map((club) => ({ ...club, clubItem: "/media/images/WFL-logo.png" }));
 (async () => {
   const app = await electron.launch({
@@ -78,11 +79,11 @@ const clubs = [
           return { ok: true, data: clubs.find((club) => club.id === Number(input.id)) };
         }
         if (key === "me") return { ok: false, auth: true };
+        if (key === "announcements") return { ok: true, data: [{ id: "notice-1", title: "校园艺术节报名" }] };
         return { ok: true, data: [] };
       });
     }, clubs);
     await page.evaluate(() => window.clubDesktop.resetAppearance());
-    await page.evaluate(() => localStorage.setItem("club-reduced", "false"));
     await page.reload();
     await page.locator(".club-card").first().waitFor();
     await app.evaluate(({ BrowserWindow }) => {
@@ -92,6 +93,11 @@ const clubs = [
       w.focus();
     });
     await page.emulateMedia({ reducedMotion: "no-preference" });
+    if (await page.locator(".app.reduced").count()) {
+      await nav("设置").click();
+      await page.getByRole("switch", { name: "减少动态效果" }).click();
+      await nav("首页").click();
+    }
     await checkHero("light", "home-light");
     assert.equal(await page.locator(".overview-strip,.status-footer,.wall-aside").count(), 0);
     await nav("服务类社团").click();
@@ -163,12 +169,42 @@ const clubs = [
     assert.equal(await search.locator("mark").first().textContent(), "编程");
     assert.equal(await search.getByText("搜索已同步的内容 · Esc 关闭").count(), 0);
     await shot("search-keyword");
+    await search.getByRole("button", { name: "清空搜索" }).click();
+    await search.getByRole("button", { name: "公告", exact: true }).click();
+    await search.getByRole("option", { name: /校园艺术节报名/ }).waitFor();
+    assert.equal(await search.getByRole("option").count(), 1);
+    assert.equal(await search.locator(".search-preview").getAttribute("data-topic"), "notice");
+    await search.getByRole("button", { name: "社团", exact: true }).click();
+    await search.getByRole("option", { name: /合唱社/ }).hover();
+    await search.locator(".search-preview[data-topic='music']").waitFor();
+    await searchInput.fill("合唱");
+    assert.equal(await search.locator(".search-preview").getAttribute("data-topic"), "music");
+    await searchInput.press("Enter");
+    await page.locator(".club-hero[data-club-theme='music'] .club-melody").waitFor();
+    const confetti = page.locator(".club-confetti");
+    assert.equal(await confetti.locator("i").count(), 28);
+    assert.equal(await confetti.evaluate((e) => getComputedStyle(e).pointerEvents), "none");
+    assert.equal(
+      await confetti.locator("i").first().evaluate((e) => getComputedStyle(e).animationName),
+      "club-ribbon-burst",
+    );
+    await confetti.waitFor({ state: "detached" });
+    await shot("club-choir");
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
+    await search.waitFor();
     await page.keyboard.press("Escape");
     await nav("设置").click();
     await button("深色外观").click();
     await button("微光背景").click();
     await nav("首页").click();
     await checkHero("dark", "home-dark");
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
+    await searchInput.fill("合唱");
+    await shot("search-choir-dark");
+    await searchInput.press("Enter");
+    await page.locator(".club-hero[data-club-theme='music']").waitFor();
+    await confetti.waitFor({ state: "detached" });
+    await shot("club-choir-dark");
     await nav("设置").click();
     await button("松石绿").click();
     await button("山林背景").click();
@@ -198,6 +234,12 @@ const clubs = [
       await page.locator(".content").evaluate((e) => getComputedStyle(e).animationName),
       "none",
     );
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
+    await searchInput.fill("合唱");
+    assert.equal(await search.locator(".search-preview").evaluate((e) => getComputedStyle(e).animationName), "none");
+    await searchInput.press("Enter");
+    await page.locator(".club-hero[data-club-theme='music']").waitFor();
+    assert.equal(await confetti.isVisible(), false);
     await nav("设置").click();
     await button("恢复默认外观").click();
     await nav("首页").click();

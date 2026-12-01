@@ -11,6 +11,8 @@ import {
   ShieldCheck,
 } from "@phosphor-icons/react";
 import { categories, imageURL } from "./data";
+import { clubVisualMotif, clubVisualTheme } from "./clubVisualTheme";
+import { ClubConfetti, ClubOrnaments } from "./ClubOrnaments";
 import { Action, Panel, Empty, ClubCard, Modal } from "./components";
 import PixelTransition from "./site/PixelTransition";
 import PixelCard from "./site/PixelCard";
@@ -25,7 +27,6 @@ import {
   write,
   dateText,
 } from "./ui";
-const clubHeroThemes = { 1: "programming", 28: "engineering" };
 const plain = (value) =>
   String(value || "")
     .replace(/<[^>]*>/g, " ")
@@ -139,14 +140,31 @@ export function ClubDetail({ club }) {
     status = useResource("join", { id: club.id }, !!ui.data.user);
   const [applying, setApplying] = useState(false),
     [tab, setTab] = useState("intro"),
+    [failedPicture, setFailedPicture] = useState(""),
     [meme, setMeme] = useState(1);
   const c = { ...club, ...(r.data || {}) };
   const joined =
     status.data?.status === "member" || ui.data.mine.some((m) => String(m.id) === String(c.id));
   const pending = status.data?.status === "pending";
   const picture = imageURL(c.clubItem, ui.data.info.baseURL);
+  const hasPicture = picture && picture !== failedPicture;
   const clubId = Number(c.id);
-  const heroTheme = clubHeroThemes[clubId] || c.clubClass;
+  const heroTheme = clubVisualTheme(c);
+  const description = plain(c.clubDescription) || plain(c.sortDescription);
+  const descriptionEn = plain(c.clubDescriptionEn);
+  const video = imageURL(c.video, ui.data.info.baseURL);
+  const leaders = [
+    ["社长", c.president, c.presidentEn],
+    ["副社长", c.vicePresident, c.vicePresidentEn],
+    ["指导老师", c.teacher, c.teacherEn],
+  ].filter(([, name]) => name);
+  const emblem = (
+    <img
+      src={hasPicture ? picture : "../assets/crest.svg"}
+      alt={hasPicture ? `${c.clubName}标志` : "青浦世外校徽"}
+      onError={hasPicture ? () => setFailedPicture(picture) : undefined}
+    />
+  );
   return (
     <>
       <button className="text-button accent back-button" onClick={() => ui.navigate("discover")}>
@@ -154,6 +172,8 @@ export function ClubDetail({ club }) {
         返回社团
       </button>
       <section className="club-hero" data-club-theme={heroTheme}>
+        <ClubOrnaments motif={clubVisualMotif(c, heroTheme)} />
+        <ClubConfetti key={clubId} />
         <div className="club-emblem">
           {clubId === 28 ? (
             <PixelCard
@@ -164,19 +184,14 @@ export function ClubDetail({ club }) {
               speed={25}
               gap={8}
             >
-              <img src={picture || "../assets/crest.svg"} alt={c.clubName} />
+              {emblem}
             </PixelCard>
           ) : (
             <PixelTransition
               className="site-logo-card"
               gridSize={10}
               onActivate={() => setMeme((n) => (n % 3) + 1)}
-              firstContent={
-                <div className="club-pixel-front">
-                  <span>QPWFLHS CLUBS</span>
-                  <img src={picture || "../assets/crest.svg"} alt={c.clubName} />
-                </div>
-              }
+              firstContent={<div className="club-pixel-front">{emblem}</div>}
               secondContent={
                 <div className="club-pixel-meme">
                   <img src={`../assets/club-memes/cat-${meme}.png`} alt="猫咪表情包" />
@@ -191,7 +206,7 @@ export function ClubDetail({ club }) {
             {c.greatClub ? " / 优秀社团" : ""}
           </span>
           <h1>{c.clubName}</h1>
-          <p>{c.clubNameEn}</p>
+          {c.clubNameEn && <p>{c.clubNameEn}</p>}
           {c.sortDescription && <p className="hero-slogan">{c.sortDescription}</p>}
         </div>
         <div className="club-hero-action">
@@ -217,12 +232,17 @@ export function ClubDetail({ club }) {
           )}
         </div>
       </section>
-      <div className="tabs section-tabs">
+      <div className="tabs section-tabs club-detail-tabs" role="group" aria-label="社团详情栏目">
         {[
           ["intro", "社团介绍"],
           ["people", "社团负责人"],
         ].map(([key, label]) => (
-          <button key={key} className={tab === key ? "active" : ""} onClick={() => setTab(key)}>
+          <button
+            key={key}
+            className={tab === key ? "active" : ""}
+            aria-pressed={tab === key}
+            onClick={() => setTab(key)}
+          >
             {label}
           </button>
         ))}
@@ -230,23 +250,16 @@ export function ClubDetail({ club }) {
       <ResourceState resource={r}>
         {tab === "intro" ? (
           <div className="detail-columns">
-            <Panel title="关于这个社团" icon={Buildings}>
-              <p className="long-copy">
-                {plain(c.clubDescription) || c.sortDescription || "社团还没有填写详细介绍。"}
-              </p>
-              {c.clubDescriptionEn && (
-                <p className="long-copy muted">{plain(c.clubDescriptionEn)}</p>
+            <Panel title="关于这个社团" icon={Buildings} className="club-detail-panel">
+              {(description || !descriptionEn) && (
+                <p className="long-copy">{description || "社团还没有填写详细介绍。"}</p>
               )}
-              {c.video && imageURL(c.video, ui.data.info.baseURL) && (
-                <video
-                  className="club-video"
-                  src={imageURL(c.video, ui.data.info.baseURL)}
-                  controls
-                  preload="none"
-                />
+              {descriptionEn && (
+                <p className="long-copy club-description-en" lang="en">{descriptionEn}</p>
               )}
+              {video && <video className="club-video" src={video} controls preload="none" />}
             </Panel>
-            <Panel title="社团信息" icon={Star}>
+            <Panel title="社团信息" icon={Star} className="club-detail-panel">
               <dl className="info-list">
                 <dt>类别</dt>
                 <dd>{categories[c.clubClass] || "未分类"}</dd>
@@ -274,23 +287,25 @@ export function ClubDetail({ club }) {
             </Panel>
           </div>
         ) : (
-          <Panel title="一起把社团做好的人" icon={Users}>
-            <div className="leader-grid">
-              {[
-                ["社长", c.president, c.presidentEn],
-                ["副社长", c.vicePresident, c.vicePresidentEn],
-                ["指导老师", c.teacher, c.teacherEn],
-              ]
-                .filter(([, name]) => name)
-                .map(([role, name, en]) => (
+          <Panel title="社团负责人" icon={Users} className="club-detail-panel">
+            {leaders.length > 0 ? (
+              <div className="leader-grid">
+                {leaders.map(([role, name, en]) => (
                   <div className="leader-card" key={role}>
-                    <span className="avatar">{(name || "—").slice(0, 1)}</span>
-                    <small>{role}</small>
-                    <h3>{name || "暂未公布"}</h3>
-                    <p>{en || ""}</p>
+                    <span className="avatar" aria-hidden="true">
+                      {name.slice(0, 1)}
+                    </span>
+                    <div>
+                      <small>{role}</small>
+                      <h3>{name}</h3>
+                      {en && <p lang="en">{en}</p>}
+                    </div>
                   </div>
                 ))}
-            </div>
+              </div>
+            ) : (
+              <p className="long-copy">这个社团暂未公布负责人。</p>
+            )}
           </Panel>
         )}
       </ResourceState>

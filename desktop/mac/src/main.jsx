@@ -17,6 +17,7 @@ import "./styles.css";
 import "./theme.css";
 import "./workbench.css";
 import "./campus-services.css";
+import "./search-detail.css";
 function App() {
   const [maximized, setMaximized] = useState(false);
   useEffect(() => {

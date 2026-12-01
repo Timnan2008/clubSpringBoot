@@ -5,14 +5,23 @@ import {
   CaretRight,
   MagnifyingGlass,
   Megaphone,
+  Sparkle,
   X,
 } from "@phosphor-icons/react";
 import { Modal } from "./components";
 import { categories } from "./data";
+import { clubVisualMotif, clubVisualTheme } from "./clubVisualTheme";
+import { ClubMotifIcon } from "./ClubOrnaments";
 
 const resultIcons = { club: Buildings, event: CalendarBlank, notice: Megaphone };
+const scopes = [
+  { id: "all", label: "全部", icon: MagnifyingGlass },
+  { id: "club", label: "社团", icon: Buildings },
+  { id: "event", label: "日程", icon: CalendarBlank },
+  { id: "notice", label: "公告", icon: Megaphone },
+];
 
-function getResults({ clubs, events, notices }, query) {
+function getResults({ clubs, events, notices }, query, scope) {
   const term = query.toLowerCase();
   const clubMatches = term
     ? clubs
@@ -30,23 +39,27 @@ function getResults({ clubs, events, notices }, query) {
     type: "club",
     title: club.clubName,
     detail: categories[club.clubClass] || "社团",
+    topic: clubVisualTheme(club),
     value: club,
   }));
-  if (!term) return results;
+  if (scope === "club" || (!term && scope === "all")) return results;
 
   const otherMatches = [
     ...events.map((value) => ({ type: "event", detail: "日程", value })),
     ...notices.map((value) => ({ type: "notice", detail: "公告", value })),
   ]
-    .filter(({ value }) => value.title?.toLowerCase().includes(term))
+    .filter(
+      ({ type, value }) =>
+        (scope === "all" || scope === type) && value.title?.toLowerCase().includes(term),
+    )
     .slice(0, 5);
-  return results.concat(
-    otherMatches.map((result, index) => ({
-      ...result,
-      key: `${result.type}-${result.value.id ?? result.value.title}-${index}`,
-      title: result.value.title,
-    })),
-  );
+  const otherResults = otherMatches.map((result, index) => ({
+    ...result,
+    key: `${result.type}-${result.value.id ?? result.value.title}-${index}`,
+    title: result.value.title,
+    topic: result.type,
+  }));
+  return scope === "all" ? results.concat(otherResults) : otherResults;
 }
 
 function ResultTitle({ title, query }) {
@@ -62,24 +75,80 @@ function ResultTitle({ title, query }) {
   );
 }
 
+function SearchResultIcon({ result, size }) {
+  if (result.type === "club") {
+    return (
+      <ClubMotifIcon
+        motif={clubVisualMotif(result.value, result.topic)}
+        size={size}
+        weight="duotone"
+        aria-hidden="true"
+      />
+    );
+  }
+  const Icon = resultIcons[result.type];
+  return <Icon size={size} weight="duotone" aria-hidden="true" />;
+}
+
+function SearchPreview({ result }) {
+  const description =
+    result.type === "club"
+      ? result.value.sortDescription || result.value.clubNameEn
+      : [result.value.start?.replace("T", " ").slice(0, 16), result.value.location]
+          .filter(Boolean)
+          .join(" · ");
+
+  return (
+    <aside className="search-preview" data-topic={result.topic} aria-label="所选结果预览">
+      <div className="search-preview-art" aria-hidden="true">
+        <span className="search-art-orbit" />
+        <span className="search-art-spark" />
+        <SearchResultIcon result={result} size={54} />
+      </div>
+      <div className="search-preview-copy">
+        <span className="search-preview-type">{result.detail}</span>
+        <h3>{result.title}</h3>
+        {description && <p>{description}</p>}
+      </div>
+    </aside>
+  );
+}
+
 export default function SearchDialog({ data, onClose, onClub, onDetail }) {
   const inputRef = useRef(null);
   const listRef = useRef(null);
   const listId = useId();
   const [query, setQuery] = useState("");
+  const [scope, setScope] = useState("all");
   const [activeIndex, setActiveIndex] = useState(0);
   const term = query.trim();
-  const results = getResults(data, term);
+  const results = getResults(data, term, scope);
   const selectedIndex = Math.min(activeIndex, results.length - 1);
+  const selected = results[selectedIndex];
+  const listTitle = term
+    ? "搜索结果"
+    : { all: "推荐社团", club: "推荐社团", event: "日程", notice: "校园公告" }[scope];
+  const emptyMessage = term
+    ? "没有找到结果，试试其他关键词"
+    : {
+        all: "输入关键词开始搜索",
+        club: "暂无可搜索的社团",
+        event: "暂无可搜索的日程",
+        notice: "暂无可搜索的公告",
+      }[scope];
 
   useEffect(() => {
     listRef.current?.children[selectedIndex]?.scrollIntoView({ block: "nearest" });
   }, [selectedIndex]);
 
-  function updateQuery(value) {
-    setQuery(value);
+  function resetSelection() {
     setActiveIndex(0);
     if (listRef.current) listRef.current.scrollTop = 0;
+  }
+
+  function updateQuery(value) {
+    setQuery(value);
+    resetSelection();
   }
 
   function openResult(result) {
@@ -103,6 +172,10 @@ export default function SearchDialog({ data, onClose, onClub, onDetail }) {
 
   return (
     <Modal title="搜索校园" onClose={onClose} className="search-dialog" initialFocusRef={inputRef}>
+      <span className="search-heading-ornament" aria-hidden="true">
+        <Sparkle weight="fill" />
+        <Sparkle weight="duotone" />
+      </span>
       <div className="command-input">
         <MagnifyingGlass size={20} aria-hidden="true" />
         <input
@@ -132,55 +205,74 @@ export default function SearchDialog({ data, onClose, onClub, onDetail }) {
           </button>
         )}
       </div>
-      {results.length > 0 ? (
-        <>
-          <p className="search-section-title" id={`${listId}-label`}>
-            {term ? "搜索结果" : "推荐社团"}
-          </p>
-          <div
-            className="search-results"
-            id={listId}
-            ref={listRef}
-            role="listbox"
-            aria-labelledby={`${listId}-label`}
+      <div className="search-scopes" aria-label="搜索范围" role="group">
+        {scopes.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={scope === id}
+            onClick={() => {
+              setScope(id);
+              resetSelection();
+            }}
           >
-            {results.map((result, index) => {
-              const Icon = resultIcons[result.type];
-              return (
-                <button
-                  key={result.key}
-                  id={`${listId}-${index}`}
-                  type="button"
-                  role="option"
-                  tabIndex={-1}
-                  aria-selected={index === selectedIndex}
-                  className="search-result"
-                  onClick={() => openResult(result)}
-                >
-                  <span className="search-result-icon">
-                    <Icon size={18} aria-hidden="true" />
-                  </span>
-                  <span className="search-result-copy">
-                    <strong>
-                      <ResultTitle title={result.title} query={term} />
-                    </strong>
-                    <small>{result.detail}</small>
-                  </span>
-                  <CaretRight size={16} className="search-result-arrow" aria-hidden="true" />
-                </button>
-              );
-            })}
-          </div>
-        </>
-      ) : (
-        <p className="search-empty" role="status">
-          {data.loading
-            ? "正在同步…"
-            : term
-              ? "没有找到结果，试试其他关键词"
-              : "输入关键词开始搜索"}
-        </p>
-      )}
+            <Icon size={16} aria-hidden="true" />
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="search-body">
+        <div className="search-list">
+          {selected ? (
+            <>
+              <p className="search-section-title" id={`${listId}-label`}>
+                {listTitle}
+              </p>
+              <div
+                className="search-results"
+                id={listId}
+                ref={listRef}
+                role="listbox"
+                aria-labelledby={`${listId}-label`}
+              >
+                {results.map((result, index) => (
+                  <button
+                    key={result.key}
+                    id={`${listId}-${index}`}
+                    type="button"
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={index === selectedIndex}
+                    className="search-result"
+                    data-topic={result.topic}
+                    onPointerMove={(event) => {
+                      if (event.pointerType === "mouse" && selectedIndex !== index)
+                        setActiveIndex(index);
+                    }}
+                    onClick={() => openResult(result)}
+                  >
+                    <span className="search-result-icon">
+                      <SearchResultIcon result={result} size={18} />
+                    </span>
+                    <span className="search-result-copy">
+                      <strong>
+                        <ResultTitle title={result.title} query={term} />
+                      </strong>
+                      <small>{result.detail}</small>
+                    </span>
+                    <CaretRight size={16} className="search-result-arrow" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <p className="search-empty" role="status">
+              {data.loading ? "正在同步…" : emptyMessage}
+            </p>
+          )}
+        </div>
+        {selected && <SearchPreview key={selected.key} result={selected} />}
+      </div>
     </Modal>
   );
 }
