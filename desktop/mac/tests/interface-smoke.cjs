@@ -4,6 +4,11 @@ const assert = require("node:assert/strict"),
   path = require("node:path");
 const qa = path.resolve(__dirname, "../qa/site-alignment");
 fs.mkdirSync(qa, { recursive: true });
+const clubs = [
+  { id: 1, clubName: "编程社", clubNameEn: "Programming Club", clubClass: "study", greatClub: true },
+  { id: 2, clubName: "校园志愿服务社", clubClass: "service" },
+  { id: 3, clubName: "社区服务社", clubClass: "service" },
+].map((club) => ({ ...club, clubItem: "/media/images/WFL-logo.png" }));
 (async () => {
   const app = await electron.launch({
     executablePath: require("electron"),
@@ -64,7 +69,18 @@ fs.mkdirSync(qa, { recursive: true });
     heroThemes.push({ name, theme, renderer: renderer || "static", minLuminance: Math.min(...levels), maxLuminance: Math.max(...levels) });
   };
   try {
-    await page.locator(".club-card").first().waitFor({ timeout: 60000 });
+    // Keep layout and search checks independent of the live catalog and CDN.
+    await app.evaluate(({ ipcMain }, clubs) => {
+      ipcMain.removeHandler("club:read");
+      ipcMain.handle("club:read", (_event, key, input) => {
+        if (key === "clubs") return { ok: true, data: clubs };
+        if (key === "club") {
+          return { ok: true, data: clubs.find((club) => club.id === Number(input.id)) };
+        }
+        if (key === "me") return { ok: false, auth: true };
+        return { ok: true, data: [] };
+      });
+    }, clubs);
     await page.evaluate(() => window.clubDesktop.resetAppearance());
     await page.evaluate(() => localStorage.setItem("club-reduced", "false"));
     await page.reload();
@@ -79,18 +95,16 @@ fs.mkdirSync(qa, { recursive: true });
     await checkHero("light", "home-light");
     assert.equal(await page.locator(".overview-strip,.status-footer,.wall-aside").count(), 0);
     await nav("服务类社团").click();
-    await page.waitForFunction(() =>
-      [...document.querySelectorAll(".club-cover img")].every((i) => i.complete),
-    );
-    const catalog = await page.evaluate(() => window.clubDesktop.read("clubs"));
+    // Layout checks don't need the lazy-loaded covers outside the viewport.
+    const card = page.locator(".club-card").first();
+    await card.waitFor({ state: "visible" });
     assert.equal(
       await page.locator(".club-card").count(),
-      catalog.data.filter((c) => c.clubClass === "service").length,
+      clubs.filter((c) => c.clubClass === "service").length,
     );
     await page.mouse.move(1100, 90);
     await page.waitForTimeout(250);
-    const card = page.locator(".club-card").first(),
-      before = await card.boundingBox();
+    const before = await card.boundingBox();
     await card.hover();
     await page.waitForTimeout(250);
     assert.ok(
