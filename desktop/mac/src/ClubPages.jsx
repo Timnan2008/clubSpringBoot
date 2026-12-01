@@ -14,7 +14,6 @@ import { categories, imageURL } from "./data";
 import { Action, Panel, Empty, ClubCard, Modal } from "./components";
 import PixelTransition from "./site/PixelTransition";
 import PixelCard from "./site/PixelCard";
-import AsciiCursor from "./site/AsciiCursor";
 import {
   Heading,
   Field,
@@ -26,6 +25,7 @@ import {
   write,
   dateText,
 } from "./ui";
+const clubHeroThemes = { 1: "programming", 28: "engineering" };
 const plain = (value) =>
   String(value || "")
     .replace(/<[^>]*>/g, " ")
@@ -145,16 +145,17 @@ export function ClubDetail({ club }) {
     status.data?.status === "member" || ui.data.mine.some((m) => String(m.id) === String(c.id));
   const pending = status.data?.status === "pending";
   const picture = imageURL(c.clubItem, ui.data.info.baseURL);
+  const clubId = Number(c.id);
+  const heroTheme = clubHeroThemes[clubId] || c.clubClass;
   return (
     <>
       <button className="text-button accent back-button" onClick={() => ui.navigate("discover")}>
         <ArrowLeft size={18} />
         返回社团
       </button>
-      <section className="club-hero">
-        {Number(c.id) === 1 && <AsciiCursor />}
+      <section className="club-hero" data-club-theme={heroTheme}>
         <div className="club-emblem">
-          {Number(c.id) === 28 ? (
+          {clubId === 28 ? (
             <PixelCard
               variant="blue"
               className="site-logo-card"

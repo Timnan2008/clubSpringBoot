@@ -577,18 +577,126 @@ textarea {
 .site-home-events .timeline {
   max-width: 720px;
 }
-/* Website club detail and original pixel transition component. */
+/* Club detail and its original pixel transition. */
 .club-hero {
+  --club-tone: var(--accent);
+  --club-line: color-mix(in srgb, var(--club-tone) 24%, transparent);
+  --club-mark: color-mix(in srgb, var(--club-tone) 60%, transparent);
+  --club-pattern: radial-gradient(circle, var(--club-line) 1px, transparent 1.5px) 0 0 / 20px 20px;
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(240px, 1fr);
-  gap: 25px 50px;
-  padding: 25px 0 45px;
-  border: 0;
-  border-bottom: 1px solid var(--edge);
-  border-radius: 0;
-  background: none;
+  gap: 24px 48px;
+  padding: 32px;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  background: var(--panel);
   box-shadow: none;
   position: relative;
+  isolation: isolate;
+}
+.club-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 38%;
+  z-index: -1;
+  border-radius: 0 19px 19px 0;
+  pointer-events: none;
+  background:
+    var(--club-pattern),
+    linear-gradient(108deg, var(--panel), color-mix(in srgb, var(--club-tone) 14%, var(--panel)));
+  mask-image: linear-gradient(90deg, transparent, #000 60%);
+}
+.club-hero::after {
+  content: "";
+  position: absolute;
+  inset: 12px 12px auto auto;
+  width: min(152px, 30%);
+  aspect-ratio: 1;
+  z-index: -1;
+  border: 1px solid var(--club-mark);
+  border-radius: 50%;
+  outline: 1px solid var(--club-line);
+  outline-offset: -8px;
+  mask-image: linear-gradient(226deg, #000 22%, transparent 76%);
+  pointer-events: none;
+  opacity: 0.72;
+}
+.club-hero:has(.club-emblem:is(:hover, :focus-within))::after {
+  opacity: 1;
+}
+.club-hero[data-club-theme="study"]::after,
+.club-hero[data-club-theme="programming"]::after {
+  border-radius: 6px;
+}
+.club-hero[data-club-theme="creativity"]::after {
+  border: 0;
+  border-radius: 0;
+  outline: 0;
+  background: repeating-linear-gradient(
+    132deg,
+    transparent 0 7px,
+    var(--club-mark) 7px 8px,
+    transparent 8px 14px
+  );
+}
+.club-hero[data-club-theme="activity"]::after {
+  width: min(224px, 42%);
+  aspect-ratio: 1.65;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 16px var(--club-line);
+}
+.club-hero[data-club-theme="engineering"]::after {
+  border-style: dashed;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.reduced) .club-hero::after {
+    transition: opacity 160ms ease-out;
+  }
+}
+.club-hero[data-club-theme="study"] {
+  --club-tone: #52768a;
+  --club-pattern: repeating-linear-gradient(
+    0deg,
+    transparent 0 23px,
+    var(--club-line) 23px 24px
+  );
+}
+.club-hero[data-club-theme="creativity"] {
+  --club-tone: #a7655c;
+  --club-pattern: repeating-linear-gradient(
+    132deg,
+    transparent 0 26px,
+    var(--club-line) 26px 27px,
+    transparent 27px 31px,
+    var(--club-line) 31px 32px
+  );
+}
+.club-hero[data-club-theme="activity"] {
+  --club-tone: #3c826a;
+  --club-pattern: repeating-radial-gradient(
+    ellipse at 110% 55%,
+    transparent 0 32px,
+    var(--club-line) 32px 33px
+  );
+}
+.club-hero[data-club-theme="service"] {
+  --club-tone: #a47943;
+}
+.club-hero[data-club-theme="programming"] {
+  --club-tone: #4f779c;
+  --club-pattern:
+    linear-gradient(90deg, var(--club-line) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(var(--club-line) 1px, transparent 1px) 0 0 / 22px 22px;
+}
+.club-hero[data-club-theme="engineering"] {
+  --club-tone: #4776ad;
+  --club-pattern:
+    radial-gradient(circle, var(--club-line) 1px, transparent 1.5px) 0 0 / 16px 16px,
+    repeating-radial-gradient(
+      circle at 86% 76%,
+      transparent 0 40px,
+      var(--club-line) 40px 41px
+    );
 }
 .club-hero-copy {
   grid-column: 1;
@@ -597,21 +705,29 @@ textarea {
   align-self: end;
 }
 .club-hero-copy h1 {
-  font-size: clamp(34px, 4vw, 56px);
+  font-size: calc(clamp(32px, 3.6vw, 52px) * var(--font-scale, 1));
   line-height: 1.2;
-  margin: 22px 0 14px;
+  margin: 16px 0 8px;
+  overflow-wrap: anywhere;
 }
 .club-hero-copy > p {
-  font-size: 15px;
-  color: var(--muted);
-  margin-top: 10px;
+  font-size: calc(14px * var(--font-scale, 1));
+  color: var(--text-secondary);
+  margin-top: 8px;
+  overflow-wrap: anywhere;
 }
 .club-hero-copy .hero-slogan {
-  font-size: 19px;
-  line-height: 1.8;
-  color: var(--text-secondary);
-  margin: 23px 0 0;
+  font-size: calc(16px * var(--font-scale, 1));
+  line-height: 1.65;
+  margin: 16px 0 0;
   white-space: pre-line;
+}
+.club-hero-copy .detail-label {
+  border-inline-start: 2px solid var(--club-mark);
+  padding-inline-start: 8px;
+  color: var(--text-secondary);
+  font-size: calc(12px * var(--font-scale, 1));
+  letter-spacing: 0;
 }
 .detail-label {
   font-size: 11px;
@@ -634,10 +750,21 @@ textarea {
   width: 100%;
   max-width: 400px;
   aspect-ratio: auto;
-  border-radius: 22px;
-  border-color: var(--edge);
+  border-radius: 16px;
+  border-color: color-mix(in srgb, var(--club-tone) 20%, var(--edge));
   background: var(--surface-raised);
   color: var(--text);
+  transition:
+    border-color 160ms ease-out,
+    transform 160ms ease-out;
+}
+.club-emblem:is(:hover, :focus-within) .site-logo-card {
+  border-color: color-mix(in srgb, var(--club-tone) 48%, var(--edge));
+  transform: translateY(-2px);
+}
+.club-emblem .site-logo-card:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 4px;
 }
 .club-emblem .site-logo-card.pixel-card {
   height: auto;
@@ -1109,8 +1236,11 @@ textarea {
     transform: none;
     transition: none;
   }
-  .ascii-cursor-canvas {
-    display: none;
+  .club-emblem .site-logo-card {
+    transition: none;
+  }
+  .club-emblem:is(:hover, :focus-within) .site-logo-card {
+    transform: none;
   }
 }
 .reduced .content {
@@ -1121,8 +1251,11 @@ textarea {
   transform: none;
   transition: none;
 }
-.reduced .ascii-cursor-canvas {
-  display: none;
+.reduced .club-emblem .site-logo-card {
+  transition: none;
+}
+.reduced .club-emblem:is(:hover, :focus-within) .site-logo-card {
+  transform: none;
 }
 
 .message-line.own .message-bubble small {

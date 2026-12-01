@@ -131,14 +131,24 @@ fs.mkdirSync(qa, { recursive: true });
     await pixels.hover();
     await page.waitForTimeout(600);
     assert.equal(await pixels.getAttribute("aria-pressed"), "true");
-    assert.ok(await page.locator(".ascii-cursor-canvas").count());
+    assert.equal(await page.locator(".ascii-cursor-canvas").count(), 0);
+    assert.equal(await page.locator(".club-hero").getAttribute("data-club-theme"), "programming");
     await shot("club-pixels");
     await page.mouse.move(210, 90);
     await page.waitForTimeout(650);
     assert.equal(await pixels.getAttribute("aria-pressed"), "false");
     await shot("club-detail");
     await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
-    await page.getByRole("dialog").waitFor();
+    const search = page.getByRole("dialog", { name: "搜索校园" });
+    const searchInput = search.getByRole("combobox");
+    await search.waitFor();
+    assert.equal(await searchInput.evaluate((e) => document.activeElement === e), true);
+    await searchInput.fill("没有匹配的社团名称 5821");
+    await search.getByRole("status").getByText("没有找到结果，试试其他关键词").waitFor();
+    await searchInput.fill("编程");
+    assert.equal(await search.locator("mark").first().textContent(), "编程");
+    assert.equal(await search.getByText("搜索已同步的内容 · Esc 关闭").count(), 0);
+    await shot("search-keyword");
     await page.keyboard.press("Escape");
     await nav("设置").click();
     await button("深色外观").click();
@@ -244,7 +254,7 @@ fs.mkdirSync(qa, { recursive: true });
           websiteStyle: true,
           heroThemes,
           pixelTransition: true,
-          asciiCursor: true,
+          cursorTrailRemoved: true,
           keyboard: true,
           reducedMotion: true,
           widths: [1440, 1280, 1000],
@@ -256,7 +266,7 @@ fs.mkdirSync(qa, { recursive: true });
       ),
     );
     console.log(
-      "PASS: site cards, pixel transition, ASCII cursor, keyboard, themes, three sizes; live provenance and auth enforced.",
+      "PASS: site cards, pixel transition, search, keyboard, themes, three sizes; live provenance and auth enforced.",
     );
   } finally {
     await app.close();

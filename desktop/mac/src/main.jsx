@@ -1,21 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  CalendarBlank,
-  MagnifyingGlass,
-  Buildings,
-  ArrowUpRight,
-  Minus,
-  Square,
-  Copy,
-  X,
-} from "@phosphor-icons/react";
+import { Minus, Square, Copy, X } from "@phosphor-icons/react";
 import { AppearanceProvider } from "./Appearance";
 import { useCampus, categories } from "./data";
-import { Action, Sidebar, WorkspaceHeader, Empty, AnnouncementList, Modal } from "./components";
+import { Action, Sidebar, WorkspaceHeader, AnnouncementList, Modal } from "./components";
 import { UI } from "./ui";
 import Auth from "./Auth";
 import Home from "./Home";
+import SearchDialog from "./SearchDialog";
 import { setCryptoScope } from "./lib/message-crypto";
 import { ClubList, ClubDetail, Workspace } from "./ClubPages";
 import { Wall, Messages } from "./SocialPages";
@@ -36,13 +28,10 @@ function App() {
     [club, setClub] = useState(null),
     [auth, setAuth] = useState(false),
     [modal, setModal] = useState(null),
-    [search, setSearch] = useState(null),
+    [searchOpen, setSearchOpen] = useState(false),
     [toast, setToast] = useState("");
   const [compact, setCompact] = useState(localStorage.getItem("club-compact") === "true"),
     [reduced, setReduced] = useState(localStorage.getItem("club-reduced") === "true");
-  const recommended = [...data.clubs]
-    .sort((a, b) => Number(b.greatClub) - Number(a.greatClub))
-    .slice(0, 5);
   useEffect(() => {
     if (data.info.readOnly) setPage("wall");
   }, [data.info.readOnly]);
@@ -62,7 +51,7 @@ function App() {
     const f = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setSearch("");
+        setSearchOpen(true);
       }
     };
     window.addEventListener("keydown", f);
@@ -120,7 +109,7 @@ function App() {
             <WorkspaceHeader
               page={page}
               data={data}
-              onSearch={() => setSearch("")}
+              onSearch={() => setSearchOpen(true)}
               navigate={navigate}
             />
             <main
@@ -189,76 +178,13 @@ function App() {
           </div>
         </div>
         {auth && <Auth onClose={() => setAuth(false)} />}{" "}
-        {search !== null && (
-          <Modal title="搜索校园" onClose={() => setSearch(null)} wide>
-            <label className="command-input">
-              <MagnifyingGlass size={22} />
-              <input
-                autoFocus
-                placeholder="搜索社团、你的日程或公告…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </label>
-            <div className="search-results">
-              {(search
-                ? data.clubs
-                    .filter((c) =>
-                      `${c.clubName} ${c.clubNameEn} ${c.sortDescription}`
-                        .toLowerCase()
-                        .includes(search.toLowerCase()),
-                    )
-                    .slice(0, 8)
-                : recommended
-              ).map((c) => (
-                <button
-                  className="search-result"
-                  key={c.id}
-                  onClick={() => {
-                    setSearch(null);
-                    showClub(c);
-                  }}
-                >
-                  <Buildings size={21} />
-                  <div>
-                    <strong>{c.clubName}</strong>
-                    <small>{categories[c.clubClass]}</small>
-                  </div>
-                  <ArrowUpRight size={17} />
-                </button>
-              ))}
-              {search &&
-                [
-                  ...data.events.map((e) => ({ ...e, type: "event" })),
-                  ...data.notices.map((e) => ({ ...e, type: "notice" })),
-                ]
-                  .filter((e) => e.title.includes(search))
-                  .slice(0, 5)
-                  .map((e, i) => (
-                    <button
-                      className="search-result"
-                      key={"e" + i}
-                      onClick={() => {
-                        setSearch(null);
-                        setModal({ type: e.type, value: e });
-                      }}
-                    >
-                      <CalendarBlank size={19} />
-                      {e.title}
-                    </button>
-                  ))}
-              {search &&
-                !data.clubs.some((c) =>
-                  `${c.clubName} ${c.clubNameEn} ${c.sortDescription}`
-                    .toLowerCase()
-                    .includes(search.toLowerCase()),
-                ) &&
-                ![...data.events, ...data.notices].some((e) => e.title.includes(search)) && (
-                  <Empty title="没有找到结果" detail="换个关键词再试试" />
-                )}
-            </div>
-            <p className="search-hint">搜索已同步的内容 · Esc 关闭</p>
-          </Modal>
+        {searchOpen && (
+          <SearchDialog
+            data={data}
+            onClose={() => setSearchOpen(false)}
+            onClub={showClub}
+            onDetail={setModal}
+          />
         )}
         {modal && (
           <Modal

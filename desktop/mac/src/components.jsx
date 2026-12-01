@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   House,
   Compass,
@@ -343,27 +343,34 @@ export function Timeline({ events, limit = 3, onOpen, user }) {
     </div>
   );
 }
-export function Modal({ title, children, onClose, wide = false }) {
+export function Modal({ title, children, onClose, wide = false, className = "", initialFocusRef }) {
   const ref = useRef();
-  useEffect(() => {
+  const titleId = useId();
+  useLayoutEffect(() => {
     const node = ref.current;
     node.showModal();
+    initialFocusRef?.current?.focus();
     return () => node.close();
-  }, []);
+  }, [initialFocusRef]);
   return (
     <dialog
       ref={ref}
-      className={`modal ${wide ? "wide" : ""}`}
+      className={`modal ${wide ? "wide" : ""} ${className}`}
+      aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
       }}
       onClick={(e) => {
-        if (e.target === ref.current) onClose();
+        if (e.target !== e.currentTarget) return;
+        const { left, right, top, bottom } = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < left || e.clientX > right || e.clientY < top || e.clientY > bottom) {
+          onClose();
+        }
       }}
     >
       <div className="modal-heading">
-        <h2>{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <button className="icon-button" aria-label="关闭" onClick={onClose}>
           <X size={21} />
         </button>
