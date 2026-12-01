@@ -18,6 +18,12 @@ await build({
   entryPoints: ["frontend/home.jsx"],
   outdir: "src/main/resources/static/javascript/darkveil",
 });
+await build({
+  ...shared,
+  format: "esm",
+  entryPoints: ["frontend/desktop/desktop-entry.jsx"],
+  outdir: "src/main/resources/static/javascript/desktop",
+});
 const uiBuild = await build({
   ...shared,
   metafile: true,
@@ -35,6 +41,12 @@ const uiBuild = await build({
     "frontend/calendar.jsx",
     "frontend/booking.jsx",
   ],
+  outdir: "src/main/resources/static/javascript/ui",
+});
+
+await build({
+  ...shared,
+  entryPoints: ["frontend/dashboard.jsx"],
   outdir: "src/main/resources/static/javascript/ui",
 });
 
