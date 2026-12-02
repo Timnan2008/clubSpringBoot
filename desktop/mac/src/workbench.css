@@ -598,6 +598,19 @@ textarea {
   position: relative;
   isolation: isolate;
 }
+.club-cloud-field {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: inherit;
+  mask-image: linear-gradient(90deg, transparent 12%, #000 85%);
+}
+.club-hero:has(.club-cloud-field)::before {
+  display: none;
+}
 .club-hero::before {
   content: "";
   position: absolute;

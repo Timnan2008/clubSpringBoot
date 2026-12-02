@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Buildings,
   ArrowLeft,
@@ -134,7 +134,32 @@ export function Gate({ title = "登录后使用校园服务" }) {
     </div>
   );
 }
-export function ClubDetail({ club }) {
+function ClubCloudField() {
+  const [reducedMotion, setReducedMotion] = useState(
+    () => matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+
+  useEffect(() => {
+    const preference = matchMedia("(prefers-reduced-motion: reduce)");
+    const change = () => setReducedMotion(preference.matches);
+    preference.addEventListener("change", change);
+    return () => preference.removeEventListener("change", change);
+  }, []);
+
+  if (reducedMotion) return null;
+  return (
+    <iframe
+      className="club-cloud-field"
+      title="Cloud Field"
+      src="./cloud-field-frame.html"
+      sandbox="allow-scripts"
+      aria-hidden="true"
+      tabIndex={-1}
+    />
+  );
+}
+
+export function ClubDetail({ club, reducedMotion }) {
   const ui = useUI(),
     r = useResource("club", { id: club.id }),
     status = useResource("join", { id: club.id }, !!ui.data.user);
@@ -172,6 +197,7 @@ export function ClubDetail({ club }) {
         返回社团
       </button>
       <section className="club-hero" data-club-theme={heroTheme}>
+        {!reducedMotion && !ui.data.info.readOnly && <ClubCloudField />}
         <ClubOrnaments motif={clubVisualMotif(c, heroTheme)} />
         <ClubConfetti key={clubId} />
         <div className="club-emblem">

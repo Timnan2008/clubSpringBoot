@@ -56,7 +56,11 @@ function App() {
       }
     };
     window.addEventListener("keydown", f);
-    return () => window.removeEventListener("keydown", f);
+    const unsubscribe = window.clubDesktop.onSearchRequested(() => setSearchOpen(true));
+    return () => {
+      window.removeEventListener("keydown", f);
+      unsubscribe();
+    };
   }, []);
   useEffect(() => {
     if (toast) {
@@ -157,7 +161,9 @@ function App() {
                   mine={page === "mine"}
                 />
               )}
-              {page === "club" && club && <ClubDetail key={club.id} club={club} />}{" "}
+              {page === "club" && club && (
+                <ClubDetail key={club.id} club={club} reducedMotion={reduced} />
+              )}{" "}
               {page === "calendar" && <Calendar />}
               {page === "wall" && <Wall />}
               {page === "messages" && <Messages />}

@@ -12,6 +12,11 @@ contextBridge.exposeInMainWorld(
     resetAppearance: () => ipcRenderer.invoke("club:appearance-reset"),
     pickBackground: () => ipcRenderer.invoke("club:background-pick"),
     windowAction: (command) => ipcRenderer.invoke("club:window", command),
+    onSearchRequested: (callback) => {
+      const handler = () => callback();
+      ipcRenderer.on("club:search-requested", handler);
+      return () => ipcRenderer.removeListener("club:search-requested", handler);
+    },
     onWindowState: (callback) => {
       const handler = (_, maximized) => callback(maximized);
       ipcRenderer.on("club:window-state", handler);

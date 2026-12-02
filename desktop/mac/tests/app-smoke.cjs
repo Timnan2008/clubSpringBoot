@@ -51,14 +51,23 @@ const assert = require("node:assert/strict"),
     await page.screenshot({ path: "qa/discover.png" });
     await page.getByRole("textbox", { name: "搜索社团", exact: true }).fill("编程");
     assert.equal(await page.locator(".club-card").count(), 1);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.locator(".club-card").click();
     await page.getByRole("heading", { name: "关于这个社团", exact: true }).waitFor();
+    const cloud = page.locator(".club-cloud-field");
+    await cloud.waitFor({ state: "visible" });
+    assert.equal(await cloud.getAttribute("src"), "./cloud-field-frame.html");
+    assert.equal(await cloud.getAttribute("sandbox"), "allow-scripts");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await cloud.waitFor({ state: "detached" });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await cloud.waitFor({ state: "visible" });
     await page.locator(".leader-grid").count();
     await page.screenshot({ path: "qa/club-detail.png" });
     await page.getByRole("button", { name: "登录", exact: true }).click();
     await page.getByRole("dialog").waitFor();
     await page.screenshot({ path: "qa/login.png" });
-    assert.equal(await page.locator("iframe,webview").count(), 0);
+    assert.equal(await page.locator("iframe:not(.club-cloud-field),webview").count(), 0);
     assert.equal(
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length),
       1,
@@ -134,6 +143,9 @@ const assert = require("node:assert/strict"),
     });
     const fixtureKeys = { own: await keys(), peerKey: await keys() };
     await app.evaluate(async ({ ipcMain }, { own, peerKey }) => {
+      const bookingDate = new Intl.DateTimeFormat("sv-SE", {
+        timeZone: "Asia/Shanghai",
+      }).format(Date.now() + 24 * 60 * 60 * 1000);
       const me = {
           id: "a".repeat(64),
           name: "测试同学",
@@ -213,13 +225,13 @@ const assert = require("node:assert/strict"),
               calendar: {
                 policy: { settings: { slotMinutes: 20, weeklyLimit: 3, rulesVersion: 1 } },
                 courts: [{ id: 1, name: "三楼一号场地" }],
-                dates: ["2026-11-20"],
+                dates: [bookingDate],
                 times: ["11:30"],
                 cells: [
                   {
                     courtId: 1,
-                    start: Date.parse("2026-11-20T11:30:00+08:00") / 1000,
-                    end: Date.parse("2026-11-20T11:50:00+08:00") / 1000,
+                    start: Date.parse(`${bookingDate}T11:30:00+08:00`) / 1000,
+                    end: Date.parse(`${bookingDate}T11:50:00+08:00`) / 1000,
                     canBook: true,
                   },
                 ],
@@ -327,7 +339,7 @@ const assert = require("node:assert/strict"),
     await page.getByRole("button", { name: "确认删除", exact: true }).click();
     await page.getByText("这段时间没有日程", { exact: true }).waitFor();
     await page.getByRole("button", { name: "羽毛球场预约", exact: true }).click();
-    await page.getByRole("button", { name: "预约", exact: true }).click();
+    await page.getByRole("button", { name: /，可预约$/ }).click();
     await page.getByRole("checkbox", { name: "我已阅读并同意预约须知" }).check();
     await page.getByRole("button", { name: "提交预约", exact: true }).click();
     await page.getByRole("dialog").waitFor({ state: "detached" });

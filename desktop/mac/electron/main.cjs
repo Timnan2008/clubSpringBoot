@@ -57,6 +57,7 @@ const remoteSession = () =>
     : session.fromPartition(`persist:club-${serverName}`);
 const indexPath = path.join(__dirname, "..", "dist", "index.html");
 const localURL = pathToFileURL(indexPath).href;
+const cloudFrameURL = new URL("cloud-field-frame.html", localURL).href;
 const client = preview
   ? require("./preview.cjs").createPreviewClient(previewRole)
   : createClient(createCampusTransport(remoteSession, base));
@@ -109,6 +110,22 @@ function createWindow() {
     },
   });
   mainWindow.webContents.on("will-navigate", (event) => event.preventDefault());
+  mainWindow.webContents.on("will-frame-navigate", (event) => {
+    if (event.isMainFrame || (event.url !== cloudFrameURL && event.url !== "about:srcdoc")) {
+      event.preventDefault();
+    }
+  });
+  mainWindow.webContents.on("before-input-event", (event, input) => {
+    const contents = mainWindow.webContents;
+    const focused = contents.focusedFrame;
+    if (
+      (focused?.url === cloudFrameURL || focused?.url === "about:srcdoc") &&
+      input.type === "keyDown" && (input.control || input.meta) && input.key.toLowerCase() === "k"
+    ) {
+      event.preventDefault();
+      contents.send("club:search-requested");
+    }
+  });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mainWindow.once("ready-to-show", () => mainWindow.show());
   if (state.maximized) mainWindow.maximize();
