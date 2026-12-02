@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Minus, Square, Copy, X } from "@phosphor-icons/react";
 import { AppearanceProvider } from "./Appearance";
@@ -46,7 +46,17 @@ function App() {
     setClub(c);
     navigate("club");
   };
-  const login = () => setAuth(true);
+  const authReturnFocus = useRef(null);
+  const login = (returnFocus) => {
+    authReturnFocus.current = typeof returnFocus === "function" ? returnFocus : null;
+    setAuth(true);
+  };
+  const closeAuth = () => {
+    setAuth(false);
+    const returnFocus = authReturnFocus.current;
+    authReturnFocus.current = null;
+    if (returnFocus) requestAnimationFrame(returnFocus);
+  };
   const ui = { data, navigate, showClub, login, toast: setToast };
   useEffect(() => {
     const f = (e) => {
@@ -184,7 +194,7 @@ function App() {
             </main>
           </div>
         </div>
-        {auth && <Auth onClose={() => setAuth(false)} />}{" "}
+        {auth && <Auth onClose={closeAuth} />}{" "}
         {searchOpen && (
           <SearchDialog
             data={data}

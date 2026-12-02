@@ -9,6 +9,7 @@ const clubs = [
   { id: 2, clubName: "校园志愿服务社", clubClass: "service" },
   { id: 3, clubName: "社区服务社", clubClass: "service" },
   { id: 4, clubName: "合唱社", clubNameEn: "Phonology Choir", clubClass: "creativity" },
+  { id: 5, clubName: "足球社", clubNameEn: "Football Club", clubClass: "activity" },
 ].map((club) => ({ ...club, clubItem: "/media/images/WFL-logo.png" }));
 (async () => {
   const app = await electron.launch({
@@ -132,12 +133,12 @@ const clubs = [
       return {
         ratio: a.width / a.height,
         below: b.top >= a.bottom - 1,
-        fit: getComputedStyle(e.querySelector("img")).objectFit,
+        fallback: e.querySelector(".club-logo-fallback")?.getAttribute("data-logo-theme"),
       };
     });
     await shot("service-light");
     assert.ok(geometry.below && Math.abs(geometry.ratio - 1.6) < 0.02, JSON.stringify(geometry));
-    assert.equal(geometry.fit, "contain");
+    assert.equal(geometry.fallback, "service");
     await page
       .locator(".catalog-filters")
       .getByRole("button", { name: "全部社团", exact: true })
@@ -161,22 +162,40 @@ const clubs = [
     await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
     const search = page.getByRole("dialog", { name: "搜索校园" });
     const searchInput = search.getByRole("combobox");
+    const showcase = search.getByRole("region", { name: "推荐社团", exact: true });
+    const showcaseCards = showcase.getByRole("button");
     await search.waitFor();
     assert.equal(await searchInput.evaluate((e) => document.activeElement === e), true);
+    await showcase.waitFor();
+    assert.equal(await showcaseCards.count(), 3);
+    assert.equal(await showcase.locator(".club-showcase-featured").count(), 1);
+    assert.deepEqual(
+      await showcaseCards.evaluateAll((cards) => cards.map((card) => card.dataset.motif).sort()),
+      ["football", "music", "programming"],
+    );
+    assert.equal(await search.getByRole("listbox").count(), 0);
+    assert.equal(await search.locator(".search-preview").count(), 0);
+    await shot("search-showcase-light");
+    await searchInput.press("ArrowDown");
+    assert.ok(await showcaseCards.first().evaluate((element) => element === document.activeElement));
+    await page.keyboard.press("Tab");
+    assert.ok(await showcaseCards.nth(1).evaluate((element) => element === document.activeElement));
     await searchInput.fill("没有匹配的社团名称 5821");
     await search.getByRole("status").getByText("没有找到结果，试试其他关键词").waitFor();
     await searchInput.fill("编程");
     assert.equal(await search.locator("mark").first().textContent(), "编程");
+    assert.equal(await showcase.count(), 0);
     assert.equal(await search.getByText("搜索已同步的内容 · Esc 关闭").count(), 0);
     await shot("search-keyword");
     await search.getByRole("button", { name: "清空搜索" }).click();
+    await showcase.waitFor();
     await search.getByRole("button", { name: "公告", exact: true }).click();
     await search.getByRole("option", { name: /校园艺术节报名/ }).waitFor();
     assert.equal(await search.getByRole("option").count(), 1);
     assert.equal(await search.locator(".search-preview").getAttribute("data-topic"), "notice");
     await search.getByRole("button", { name: "社团", exact: true }).click();
-    await search.getByRole("option", { name: /合唱社/ }).hover();
-    await search.locator(".search-preview[data-topic='music']").waitFor();
+    await showcase.waitFor();
+    assert.equal(await showcaseCards.count(), 3);
     await searchInput.fill("合唱");
     assert.equal(await search.locator(".search-preview").getAttribute("data-topic"), "music");
     await searchInput.press("Enter");
@@ -198,6 +217,13 @@ const clubs = [
     await button("微光背景").click();
     await nav("首页").click();
     await checkHero("dark", "home-dark");
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
+    await showcase.waitFor();
+    await shot("search-showcase-dark");
+    const recommendedName = await showcaseCards.first().getAttribute("aria-label");
+    await showcaseCards.first().click();
+    await search.waitFor({ state: "detached" });
+    await page.locator(".club-hero").getByRole("heading", { name: recommendedName, exact: true }).waitFor();
     await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
     await searchInput.fill("合唱");
     await shot("search-choir-dark");
@@ -265,6 +291,12 @@ const clubs = [
       assert.ok(await nav("发现社团").isVisible());
       await shot("service-" + width);
     }
+    await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
+    await showcase.waitFor();
+    assert.ok(await showcase.evaluate((element) => element.scrollWidth <= element.clientWidth + 1));
+    await shot("search-showcase-1000-reduced");
+    await page.keyboard.press("Escape");
+    await search.waitFor({ state: "detached" });
     await button("登录").click();
     await page.getByRole("dialog").waitFor();
     await shot("login");
@@ -311,6 +343,7 @@ const clubs = [
           heroThemes,
           pixelTransition: true,
           cursorTrailRemoved: true,
+          clubShowcase: true,
           keyboard: true,
           reducedMotion: true,
           widths: [1440, 1280, 1000],

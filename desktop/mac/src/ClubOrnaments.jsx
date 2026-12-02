@@ -31,7 +31,6 @@ import {
   Racquet,
   Scroll,
   SoccerBall,
-  Sparkle,
   Sword,
   Translate,
   Volleyball,
@@ -86,16 +85,11 @@ export function ClubMotifIcon({ motif, ...props }) {
 export function ClubOrnaments({ motif }) {
   return (
     <div className="club-ornaments" data-motif={motif} aria-hidden="true">
-      <div className="club-ornament-rays" />
       <div className="club-motif">
         <ClubMotifIcon motif={motif} weight="duotone" />
       </div>
-      <Sparkle className="club-ornament-spark club-ornament-spark-top" weight="duotone" />
-      <Sparkle className="club-ornament-spark club-ornament-spark-bottom" weight="duotone" />
       {motif === "music" && (
         <div className="club-staff">
-          <MusicNotes weight="duotone" />
-          <MusicNotes weight="fill" />
           <MusicNotes weight="duotone" />
           <WaveSine className="club-melody" weight="light" />
         </div>
@@ -120,17 +114,20 @@ const ribbons = Array.from({ length: 28 }, (_, index) => {
 
 export function ClubConfetti() {
   const [playing, setPlaying] = useState(true);
+  const lowPower =
+    (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 2) ||
+    (navigator.deviceMemory > 0 && navigator.deviceMemory <= 2);
 
   useEffect(() => {
     // Remove particles even if reduced-motion settings disable the CSS animation.
-    const timeout = window.setTimeout(() => setPlaying(false), 1160);
+    const timeout = window.setTimeout(() => setPlaying(false), 1280);
     return () => window.clearTimeout(timeout);
   }, []);
 
   if (!playing) return null;
   return (
     <div className="club-confetti" aria-hidden="true">
-      {ribbons.map((style, index) => (
+      {(lowPower ? ribbons.filter((_, index) => index % 2 === 0) : ribbons).map((style, index) => (
         <i key={index} style={style} />
       ))}
     </div>
