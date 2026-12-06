@@ -4,13 +4,11 @@ import com.qpwflshclub.formal_club.User.pojo.*;
 import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Entry;
 import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Phase;
 import com.qpwflshclub.formal_club.social.ContentModeration;
-import com.qpwflshclub.formal_club.social.MediaCompression;
 import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
 import com.qpwflshclub.formal_club.workspace.service.WorkspaceAccess;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -31,7 +29,7 @@ public class ExhibitionController {
 
     private static final String PAGE = "/page/club-exhibition";
     private static final String API = "/api/club-exhibition";
-    private static final long MAX_VIDEO = 190L * 1024 * 1024;
+    private static final long MAX_FILE = 190L * 1024 * 1024;
     private static final DateTimeFormatter CHINA_TIME = DateTimeFormatter.ofPattern(
         "M 月 d 日 HH:mm"
     ).withZone(ZoneId.of("Asia/Shanghai"));
@@ -124,28 +122,17 @@ public class ExhibitionController {
             throw SchoolAccounts.error(400, "标题需为 1–80 字，简介最多 400 字");
         }
         ContentModeration.check(cleanedTitle, cleanedDescription);
-        if (file.isEmpty() || file.getSize() > MAX_VIDEO) {
-            throw SchoolAccounts.error(400, "请选择 190 MB 以内的 MP4 或 MOV 视频");
+        if (file.isEmpty() || file.getSize() > MAX_FILE) {
+            throw SchoolAccounts.error(400, "请选择 190 MB 以内的作品文件");
         }
+        ExhibitionFile format = ExhibitionFile.fromName(file.getOriginalFilename());
         String id = UUID.randomUUID().toString();
         Path input = store.stagingFile();
-        Path output = store.video(id);
+        Path output = store.file(id, format);
         boolean saved = false;
         try {
-            try (var stream = file.getInputStream()) {
-                byte[] header = stream.readNBytes(12);
-                if (
-                    header.length != 12 ||
-                    !new String(header, 4, 4, StandardCharsets.US_ASCII).equals("ftyp")
-                ) {
-                    throw SchoolAccounts.error(400, "请选择 MP4 或 MOV 视频");
-                }
-                try (var destination = Files.newOutputStream(input)) {
-                    destination.write(header);
-                    stream.transferTo(destination);
-                }
-            }
-            MediaCompression.video(input, output);
+            file.transferTo(input);
+            format.prepare(input, output);
             var previous = store.submit(
                 new Entry(
                     club,
@@ -153,12 +140,15 @@ public class ExhibitionController {
                     cleanedTitle,
                     cleanedDescription,
                     id,
-                    false
+                    false,
+                    format
                 ),
                 receivedAt
             );
             saved = true;
-            if (previous != null) removeTemporary(store.video(previous.video()));
+            if (previous != null) removeTemporary(
+                store.file(previous.video(), previous.fileFormat())
+            );
         } finally {
             removeTemporary(input);
             if (!saved) removeTemporary(output);
@@ -199,7 +189,7 @@ public class ExhibitionController {
         return Map.of("message", "投票成功");
     }
 
-    @GetMapping(PAGE + "/video/{id}")
+    @GetMapping({ PAGE + "/video/{id}", PAGE + "/file/{id}" })
     public ResponseEntity<Resource> video(@PathVariable String id, HttpServletRequest request)
         throws IOException {
         if (!id.matches("[a-f0-9-]{36}")) throw SchoolAccounts.error(404, "作品不存在");
@@ -225,10 +215,22 @@ public class ExhibitionController {
                 throw SchoolAccounts.error(404, "作品不存在");
             }
         }
-        Path path = store.video(id);
+        ExhibitionFile format = entry.fileFormat();
+        Path path = store.file(id, format);
         if (!Files.isRegularFile(path)) throw SchoolAccounts.error(404, "作品不存在");
-        return ResponseEntity.ok()
-            .contentType(MediaType.parseMediaType("video/mp4"))
+        var response = ResponseEntity.ok().contentType(
+            MediaType.parseMediaType(format.contentType)
+        );
+        if (format == ExhibitionFile.SLIDES || format == ExhibitionFile.PDF) {
+            response.header(
+                HttpHeaders.CONTENT_DISPOSITION,
+                ContentDisposition.attachment()
+                    .filename("exhibition-" + id + "." + format.extension)
+                    .build()
+                    .toString()
+            );
+        }
+        return response
             .cacheControl(CacheControl.noStore())
             .header("X-Content-Type-Options", "nosniff")
             .body(new FileSystemResource(path));

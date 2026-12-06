@@ -12,7 +12,7 @@
       <link rel="modulepreload" href="/javascript/ui/chunks/chunk-XX7RZLWN.js" />
       <link rel="modulepreload" href="/javascript/ui/chunks/chunk-YMN3KVQI.js" />
       <link rel="modulepreload" href="/javascript/ui/chunks/chunk-ZPVJVPU6.js" />
-      <script type="module" src="/javascript/ui/navigation.js?v=20261117-1"></script>
+      <script type="module" src="/javascript/ui/navigation.js?v=20261206-2"></script>
       <header class="navbar" th:attr="data-language=${#locale.language}">
         <!-- 左侧：学校名 -->
         <div class="navbar-left">
@@ -115,6 +115,7 @@
           <a th:href="@{/page/index}">
             <span th:text="#{nav.home}"></span>
           </a>
+          <a href="/page/club-exhibition" th:text="${#locale.language == 'en' ? 'Club exhibition' : '优秀社长评选'}">优秀社长评选</a>
 
           <div class="dropdown">
             <button

@@ -82,3 +82,60 @@ li + li { margin-top: .85rem; }
 .club-name { margin: 0 0 .25rem; }
 .description { white-space: pre-wrap; }
 video { width: 100%; aspect-ratio: 16 / 9; background: #10121a; border-radius: .5rem; }
+
+/* Keep the submission controls quiet and give the event heading the strongest contrast. */
+:root {
+  --accent: #5b3589;
+  --button: #593486;
+  --event-start: #231737;
+  --event-end: #422653;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #d6baf9;
+    --button: #d6baf9;
+    --on-button: #261636;
+  }
+}
+nav { align-items: center; min-height: 3rem; }
+.brand { display: inline-flex; align-items: center; gap: .65rem; font-weight: 650; text-decoration: none; }
+.brand img { object-fit: contain; }
+header {
+  position: relative;
+  overflow: clip;
+  margin: 1rem 0 1.75rem;
+  padding: clamp(2rem, 6vw, 4.5rem);
+  border-radius: 1.2rem;
+  color: #faf5ff;
+  background: radial-gradient(ellipse at 94% 7%, #684176, transparent 46%),
+    linear-gradient(122deg, var(--event-start), var(--event-end));
+}
+header p { color: #f1def8; }
+.upload-field {
+  padding: 1rem;
+  border: 1px dashed var(--line);
+  border-radius: .625rem;
+  background: var(--background);
+}
+.upload-field small { color: var(--muted); }
+.upload-field input { background: var(--surface); }
+.upload-field input::file-selector-button {
+  font: inherit;
+  margin-right: .65rem;
+  padding: .3rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  background: var(--background);
+  color: var(--ink);
+  cursor: pointer;
+}
+.work-image img { display: block; width: 100%; max-height: 28rem; object-fit: contain; }
+.download { display: inline-block; margin: .5rem 0; }
+@media (prefers-reduced-motion: no-preference) {
+  header > * { animation: exhibition-arrive 320ms ease-out both; }
+  header > p { animation-delay: 65ms; }
+  @keyframes exhibition-arrive {
+    from { opacity: 0; transform: translateY(.45rem); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

@@ -55,6 +55,7 @@ if (navbar) {
     en = language === "en";
   const items = [
     { label: en ? "Home" : "首页", link: "/" },
+    { label: en ? "Club exhibition" : "优秀社长评选", link: "/page/club-exhibition" },
     { label: en ? "Campus wall" : "校园墙", link: "/page/wall" },
     { label: en ? "Messages" : "站内私信", link: "/page/messages" },
     {

@@ -4,14 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/other%20photo/WFL-logo.png" />
-    <link rel="stylesheet" href="/css/club-exhibition.css" />
-    <script defer src="/javascript/club-exhibition.js"></script>
+    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261206-2" />
+    <script defer src="/javascript/club-exhibition.js?v=20261206-2"></script>
     <title>优秀社长评选 · 青浦世外社团</title>
   </head>
   <body>
     <main id="exhibition" th:data-token="${token}">
       <nav aria-label="网站导航">
-        <a href="/">← 社团官网</a>
+        <a class="brand" href="/"
+          ><img src="/other%20photo/WFL-logo.png" alt="" width="30" height="38" />社团官网</a
+        >
         <a th:if="${!loggedIn}" href="/page/user/login?next=%2Fpage%2Fclub-exhibition"
           >登录校园账号</a
         >
@@ -36,7 +38,7 @@
         aria-labelledby="submission-title"
       >
         <h2 id="submission-title">提交社团展示作品</h2>
-        <p>每个社团提交一份约 3 分钟的作品。PPT 请先导出为视频。重新提交会替换原稿并重新审核。</p>
+        <p>每个社团提交一份约 3 分钟的作品。重新提交会替换原稿并重新审核。</p>
         <form
           action="/api/club-exhibition/submission"
           method="post"
@@ -57,9 +59,11 @@
           <label
             >作品简介（选填） <textarea name="description" maxlength="400" rows="3"></textarea>
           </label>
-          <label
-            >视频文件（MP4 或 MOV，190 MB 以内）
-            <input name="file" type="file" accept="video/mp4,video/quicktime,.mp4,.mov" required />
+          <label class="upload-field">
+            <strong>选择作品文件</strong>
+            <small>视频 MP4 / MOV · 演示文稿 PPTX · PDF · 图片 JPG / PNG</small>
+            <input name="file" type="file" accept=".mp4,.mov,.pptx,.pdf,.jpg,.jpeg,.png" required />
+            <small>文件上限 190 MB，图片上限 20 MB。PPTX 和 PDF 可下载查看。</small>
           </label>
           <button type="submit">提交作品</button>
         </form>
@@ -77,7 +81,7 @@
             <span th:if="${entry == null}"> · 尚未提交</span>
             <a
               th:if="${entry != null}"
-              th:href="@{/page/club-exhibition/video/{id}(id=${entry.video()})}"
+              th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
               th:text="${entry.title()}"
             ></a>
             <span
@@ -112,7 +116,7 @@
           <li th:each="entry : ${entries.values()}">
             <strong th:text="${entry.clubName()}"></strong>
             <a
-              th:href="@{/page/club-exhibition/video/{id}(id=${entry.video()})}"
+              th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
               th:text="${entry.title()}"
             ></a>
             <span th:text="${entry.approved() ? ' · 审核通过' : ' · 待审核'}"></span>
@@ -149,11 +153,29 @@
             <p class="club-name" th:text="${entry.clubName()}"></p>
             <h3 th:text="${entry.title()}"></h3>
             <video
+              th:if="${entry.fileFormat().name() == 'VIDEO'}"
               controls
               playsinline
               preload="none"
-              th:src="@{/page/club-exhibition/video/{id}(id=${entry.video()})}"
+              th:src="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
             ></video>
+            <a
+              class="work-image"
+              th:if="${entry.fileFormat().name() == 'IMAGE'}"
+              th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
+            >
+              <img
+                loading="lazy"
+                th:src="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
+                th:alt="${entry.title()}"
+              />
+            </a>
+            <a
+              class="download"
+              th:if="${entry.fileFormat().name() == 'PDF' || entry.fileFormat().name() == 'SLIDES'}"
+              th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
+              th:text="${'下载 ' + entry.fileFormat().label()}"
+            ></a>
             <p
               class="description"
               th:if="${!entry.description().isEmpty()}"

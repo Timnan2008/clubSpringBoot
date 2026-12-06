@@ -14,10 +14,14 @@ import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Entry;
 import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Phase;
 import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
 import com.qpwflshclub.formal_club.workspace.service.WorkspaceAccess;
+import java.awt.image.BufferedImage;
 import java.nio.file.*;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.Executors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.mock.web.MockHttpSession;
@@ -146,6 +150,38 @@ class ExhibitionTest {
         mvc.perform(get(page))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("1 票")));
+    }
+
+    @Test
+    void acceptsDocumentsAndImagesAndRejectsMismatchedContent() throws Exception {
+        var pdf = directory.resolve("original.pdf");
+        Files.writeString(pdf, "%PDF-1.4\n%%EOF");
+        var savedPdf = directory.resolve("saved.pdf");
+        ExhibitionFile.fromName("Presentation.PDF").prepare(pdf, savedPdf);
+        assertTrue(Files.readString(savedPdf).startsWith("%PDF-"));
+
+        var slides = directory.resolve("original.pptx");
+        try (var out = new ZipOutputStream(Files.newOutputStream(slides))) {
+            for (String name : List.of("[Content_Types].xml", "ppt/presentation.xml")) {
+                out.putNextEntry(new ZipEntry(name));
+                out.write(new byte[] { 1 });
+                out.closeEntry();
+            }
+        }
+        var savedSlides = directory.resolve("saved.pptx");
+        ExhibitionFile.fromName("slides.pptx").prepare(slides, savedSlides);
+        assertTrue(Files.isRegularFile(savedSlides));
+
+        var png = directory.resolve("original.png");
+        ImageIO.write(new BufferedImage(12, 8, BufferedImage.TYPE_INT_ARGB), "png", png.toFile());
+        var savedImage = directory.resolve("saved.jpg");
+        ExhibitionFile.fromName("image.png").prepare(png, savedImage);
+        assertEquals(12, ImageIO.read(savedImage.toFile()).getWidth());
+
+        assertThrows(ResponseStatusException.class, () ->
+            ExhibitionFile.PDF.prepare(savedSlides, directory.resolve("mismatch.pdf"))
+        );
+        assertThrows(ResponseStatusException.class, () -> ExhibitionFile.fromName("macro.pptm"));
     }
 
     private ExhibitionStore store() {

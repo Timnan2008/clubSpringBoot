@@ -25,7 +25,7 @@ for (const form of exhibition.querySelectorAll("[data-action]")) {
       request.upload.addEventListener("progress", ({ lengthComputable, loaded, total }) => {
         if (lengthComputable) {
           status.textContent = loaded === total
-            ? "上传完成，正在处理视频，请保持页面开启。"
+            ? "上传完成，正在处理作品，请保持页面开启。"
             : `正在上传 ${Math.round(loaded / total * 100)}%`;
         }
       });

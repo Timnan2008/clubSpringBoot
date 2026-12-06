@@ -26,10 +26,26 @@ public class ExhibitionStore {
         String title,
         String description,
         String video,
-        boolean approved
+        boolean approved,
+        ExhibitionFile format
     ) {
+        public Entry(
+            int club,
+            String clubName,
+            String title,
+            String description,
+            String video,
+            boolean approved
+        ) {
+            this(club, clubName, title, description, video, approved, ExhibitionFile.VIDEO);
+        }
+
+        public ExhibitionFile fileFormat() {
+            return format == null ? ExhibitionFile.VIDEO : format;
+        }
+
         Entry approved(boolean value) {
-            return new Entry(club, clubName, title, description, video, value);
+            return new Entry(club, clubName, title, description, video, value, fileFormat());
         }
     }
 
@@ -61,7 +77,11 @@ public class ExhibitionStore {
     }
 
     Path video(String id) {
-        return root.resolve(id + ".mp4");
+        return file(id, ExhibitionFile.VIDEO);
+    }
+
+    Path file(String id, ExhibitionFile format) {
+        return root.resolve(id + "." + format.extension);
     }
 
     Path stagingFile() throws IOException {
