@@ -1,0 +1,84 @@
+:root {
+  color-scheme: light dark;
+  --background: #f5f6f8;
+  --surface: #fff;
+  --ink: #1e2130;
+  --muted: #525a70;
+  --line: #d6dbe6;
+  --accent: #3345a4;
+  --button: #3749aa;
+  --on-button: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #141723;
+    --surface: #1d2233;
+    --ink: #eef0fa;
+    --muted: #b9c0d5;
+    --line: #3e465f;
+    --accent: #bcc6ff;
+    --button: #b5bfff;
+    --on-button: #19204e;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--ink);
+  font: 1rem/1.55 system-ui, sans-serif;
+}
+
+main { max-width: 76rem; margin: auto; padding: 1.5rem clamp(1rem, 5vw, 4rem) 4rem; }
+nav { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
+a { color: var(--accent); text-underline-offset: .25em; }
+header { padding: 2rem 0 1.5rem; }
+h1 { margin: 0; font-size: clamp(2rem, 1.2rem + 3vw, 3.5rem); }
+h2, h3 { line-height: 1.25; margin: 0 0 .75rem; }
+p { color: var(--muted); }
+header p { margin: .5rem 0 0; }
+
+.panel {
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border: 1px solid var(--line);
+  border-radius: .875rem;
+  background: var(--surface);
+  margin-bottom: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+form { display: grid; gap: .8rem; justify-items: start; }
+form p { margin: 0; }
+form p:empty { display: none; }
+label { display: grid; gap: .25rem; width: min(100%, 38rem); }
+input, textarea, select, button { font: inherit; }
+input, textarea, select {
+  width: 100%;
+  min-width: 0;
+  color: inherit;
+  background: var(--background);
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  padding: .6rem .75rem;
+}
+button {
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  background: var(--button);
+  color: var(--on-button);
+  padding: .6rem 1rem;
+  cursor: pointer;
+}
+button:disabled { opacity: .65; cursor: wait; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+ul { padding-left: 1.25rem; }
+li + li { margin-top: .85rem; }
+.review { margin-top: .35rem; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
+.gallery .panel { margin: 0; }
+.club-name { margin: 0 0 .25rem; }
+.description { white-space: pre-wrap; }
+video { width: 100%; aspect-ratio: 16 / 9; background: #10121a; border-radius: .5rem; }

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/other%20photo/WFL-logo.png" />
+    <link rel="stylesheet" href="/css/club-exhibition.css" />
+    <script defer src="/javascript/club-exhibition.js"></script>
+    <title>优秀社长评选 · 青浦世外社团</title>
+  </head>
+  <body>
+    <main id="exhibition" th:data-token="${token}">
+      <nav aria-label="网站导航">
+        <a href="/">← 社团官网</a>
+        <a th:if="${!loggedIn}" href="/page/user/login?next=%2Fpage%2Fclub-exhibition"
+          >登录校园账号</a
+        >
+        <a th:if="${!manageable.isEmpty()}" href="/page/club/workspace">社团工作台</a>
+      </nav>
+
+      <header>
+        <h1>优秀社长评选</h1>
+        <p th:switch="${phase}">
+          <span th:case="'SUBMISSION'" th:text="'作品征集中 · ' + ${deadline} + ' 截止（北京时间）'"
+            >作品征集中</span
+          >
+          <span th:case="'REVIEW'">征集已结束，作品审核中</span>
+          <span th:case="'VOTING'">投票进行中 · 每个学生账号可投一票</span>
+          <span th:case="'RESULTS'">投票已结束，结果已公布</span>
+        </p>
+      </header>
+
+      <section
+        class="panel"
+        th:if="${phase == 'SUBMISSION' && !manageable.isEmpty()}"
+        aria-labelledby="submission-title"
+      >
+        <h2 id="submission-title">提交社团展示作品</h2>
+        <p>每个社团提交一份约 3 分钟的作品。PPT 请先导出为视频。重新提交会替换原稿并重新审核。</p>
+        <form
+          action="/api/club-exhibition/submission"
+          method="post"
+          enctype="multipart/form-data"
+          data-action
+        >
+          <label
+            >社团
+            <select name="club" required>
+              <option
+                th:each="club : ${manageable}"
+                th:value="${club.id}"
+                th:text="${club.clubName + (entries.containsKey(club.id) ? '（已提交）' : '')}"
+              ></option>
+            </select>
+          </label>
+          <label>作品标题 <input name="title" maxlength="80" required /></label>
+          <label
+            >作品简介（选填） <textarea name="description" maxlength="400" rows="3"></textarea>
+          </label>
+          <label
+            >视频文件（MP4 或 MOV，190 MB 以内）
+            <input name="file" type="file" accept="video/mp4,video/quicktime,.mp4,.mov" required />
+          </label>
+          <button type="submit">提交作品</button>
+        </form>
+      </section>
+
+      <section
+        class="panel"
+        th:if="${!admin && !manageable.isEmpty()}"
+        aria-labelledby="submitted-title"
+      >
+        <h2 id="submitted-title">我管理的社团</h2>
+        <ul>
+          <li th:each="club : ${manageable}" th:with="entry=${entries.get(club.id)}">
+            <strong th:text="${club.clubName}"></strong>
+            <span th:if="${entry == null}"> · 尚未提交</span>
+            <a
+              th:if="${entry != null}"
+              th:href="@{/page/club-exhibition/video/{id}(id=${entry.video()})}"
+              th:text="${entry.title()}"
+            ></a>
+            <span
+              th:if="${entry != null}"
+              th:text="${entry.approved() ? ' · 审核通过' : ' · 待审核'}"
+            ></span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="panel" th:if="${admin}" aria-labelledby="admin-title">
+        <h2 id="admin-title">评选管理</h2>
+        <form
+          th:if="${phase != 'RESULTS'}"
+          action="/api/club-exhibition/phase"
+          method="post"
+          data-action
+          th:attr="data-confirm=${phase == 'SUBMISSION' ? '现在提前关闭作品提交？' : (phase == 'REVIEW' ? '开放投票后将锁定参赛作品。确定开始？' : '确定关闭投票并公布结果？')}"
+        >
+          <input
+            type="hidden"
+            name="next"
+            th:value="${phase == 'SUBMISSION' ? 'REVIEW' : (phase == 'REVIEW' ? 'VOTING' : 'RESULTS')}"
+          />
+          <button
+            type="submit"
+            th:text="${phase == 'SUBMISSION' ? '结束作品提交' : (phase == 'REVIEW' ? '开放投票' : '结束投票并公布结果')}"
+          ></button>
+        </form>
+        <p th:if="${entries.isEmpty()}">还没有收到作品。</p>
+        <ul th:if="${!entries.isEmpty()}">
+          <li th:each="entry : ${entries.values()}">
+            <strong th:text="${entry.clubName()}"></strong>
+            <a
+              th:href="@{/page/club-exhibition/video/{id}(id=${entry.video()})}"
+              th:text="${entry.title()}"
+            ></a>
+            <span th:text="${entry.approved() ? ' · 审核通过' : ' · 待审核'}"></span>
+            <form
+              class="review"
+              th:if="${phase == 'SUBMISSION' || phase == 'REVIEW'}"
+              action="/api/club-exhibition/review"
+              method="post"
+              data-action
+            >
+              <input type="hidden" name="club" th:value="${entry.club()}" />
+              <input type="hidden" name="video" th:value="${entry.video()}" />
+              <input type="hidden" name="approve" th:value="${!entry.approved()}" />
+              <button
+                type="submit"
+                th:text="${entry.approved() ? '撤回通过' : '审核通过'}"
+              ></button>
+            </form>
+          </li>
+        </ul>
+      </section>
+
+      <section th:if="${phase == 'VOTING' || phase == 'RESULTS'}" aria-labelledby="gallery-title">
+        <h2 id="gallery-title" th:text="${phase == 'RESULTS' ? '评选结果' : '参评作品'}">
+          参评作品
+        </h2>
+        <p th:if="${phase == 'VOTING' && voted != null}">你的票已提交。</p>
+        <p th:if="${phase == 'VOTING' && !loggedIn}">
+          <a href="/page/user/login?next=%2Fpage%2Fclub-exhibition">登录校园账号后投票</a>
+        </p>
+        <p th:if="${phase == 'VOTING' && loggedIn && !canVote}">请使用学生账号投票。</p>
+        <div class="gallery">
+          <article class="panel" th:each="entry : ${visible}">
+            <p class="club-name" th:text="${entry.clubName()}"></p>
+            <h3 th:text="${entry.title()}"></h3>
+            <video
+              controls
+              playsinline
+              preload="none"
+              th:src="@{/page/club-exhibition/video/{id}(id=${entry.video()})}"
+            ></video>
+            <p
+              class="description"
+              th:if="${!entry.description().isEmpty()}"
+              th:text="${entry.description()}"
+            ></p>
+            <p
+              th:if="${phase == 'RESULTS'}"
+              th:text="${(counts.containsKey(entry.club()) ? counts.get(entry.club()) : 0) + ' 票'}"
+            ></p>
+            <strong th:if="${voted == entry.club()}">你已投给这个作品</strong>
+            <form
+              th:if="${phase == 'VOTING' && canVote && voted == null}"
+              action="/api/club-exhibition/vote"
+              method="post"
+              data-action
+              th:attr="data-confirm=${'确定投给「' + entry.title() + '」？提交后不可更改。'}"
+            >
+              <input type="hidden" name="club" th:value="${entry.club()}" />
+              <button type="submit">投给这个作品</button>
+            </form>
+          </article>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

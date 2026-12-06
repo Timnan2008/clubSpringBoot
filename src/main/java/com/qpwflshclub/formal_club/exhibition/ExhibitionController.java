@@ -1,0 +1,276 @@
+package com.qpwflshclub.formal_club.exhibition;
+
+import com.qpwflshclub.formal_club.User.pojo.*;
+import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Entry;
+import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Phase;
+import com.qpwflshclub.formal_club.social.ContentModeration;
+import com.qpwflshclub.formal_club.social.MediaCompression;
+import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
+import com.qpwflshclub.formal_club.workspace.service.WorkspaceAccess;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.io.*;
+import org.springframework.http.*;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@Controller
+public class ExhibitionController {
+
+    private static final String PAGE = "/page/club-exhibition";
+    private static final String API = "/api/club-exhibition";
+    private static final long MAX_VIDEO = 190L * 1024 * 1024;
+    private static final DateTimeFormatter CHINA_TIME = DateTimeFormatter.ofPattern(
+        "M 月 d 日 HH:mm"
+    ).withZone(ZoneId.of("Asia/Shanghai"));
+
+    private final ExhibitionStore store;
+    private final SchoolAccounts accounts;
+    private final WorkspaceAccess workspace;
+
+    public ExhibitionController(
+        ExhibitionStore store,
+        SchoolAccounts accounts,
+        WorkspaceAccess workspace
+    ) {
+        this.store = store;
+        this.accounts = accounts;
+        this.workspace = workspace;
+    }
+
+    @GetMapping(PAGE)
+    public String page(HttpServletRequest request, HttpServletResponse response, Model model)
+        throws IOException {
+        response.setHeader("Cache-Control", "no-store");
+        var state = store.read();
+        var phase = state.effectivePhase(Instant.now(), store.deadline);
+        var user = viewer(request);
+        boolean admin = user instanceof Admin;
+        var manageable =
+            user == null
+                ? List.<com.qpwflshclub.formal_club.Clubs.pojo.Club>of()
+                : workspace.clubs(user);
+        Map<Integer, Long> counts =
+            phase == Phase.RESULTS
+                ? state
+                      .votes()
+                      .values()
+                      .stream()
+                      .collect(Collectors.groupingBy(id -> id, Collectors.counting()))
+                : Map.of();
+        var visible = state
+            .entries()
+            .values()
+            .stream()
+            .filter(Entry::approved)
+            .sorted(
+                Comparator.<Entry>comparingLong(entry -> counts.getOrDefault(entry.club(), 0L))
+                    .reversed()
+                    .thenComparingInt(Entry::club)
+            )
+            .toList();
+        model.addAttribute("phase", phase.name());
+        model.addAttribute("deadline", CHINA_TIME.format(store.deadline));
+        model.addAttribute("admin", admin);
+        model.addAttribute("loggedIn", user != null);
+        model.addAttribute("canVote", student(user));
+        model.addAttribute("token", user == null ? "" : workspace.token(request));
+        model.addAttribute("manageable", manageable);
+        model.addAttribute("entries", state.entries());
+        model.addAttribute("visible", visible);
+        model.addAttribute("counts", counts);
+        model.addAttribute(
+            "voted",
+            user == null ? null : state.votes().get(SchoolAccounts.key(user.getEmail()))
+        );
+        return "page/club-exhibition";
+    }
+
+    @PostMapping(API + "/submission")
+    @ResponseBody
+    public Map<String, String> submit(
+        @RequestParam int club,
+        @RequestParam String title,
+        @RequestParam(defaultValue = "") String description,
+        @RequestParam MultipartFile file,
+        HttpServletRequest request
+    ) throws IOException {
+        Instant receivedAt = Instant.now();
+        var user = accounts.current(request);
+        var managedClub = workspace.require(user, club);
+        workspace.mutation(request);
+        if (store.read().effectivePhase(receivedAt, store.deadline) != Phase.SUBMISSION) {
+            throw SchoolAccounts.error(409, "作品提交已截止");
+        }
+        String cleanedTitle = title.strip();
+        String cleanedDescription = description.strip();
+        if (
+            cleanedTitle.isEmpty() ||
+            cleanedTitle.length() > 80 ||
+            cleanedDescription.length() > 400
+        ) {
+            throw SchoolAccounts.error(400, "标题需为 1–80 字，简介最多 400 字");
+        }
+        ContentModeration.check(cleanedTitle, cleanedDescription);
+        if (file.isEmpty() || file.getSize() > MAX_VIDEO) {
+            throw SchoolAccounts.error(400, "请选择 190 MB 以内的 MP4 或 MOV 视频");
+        }
+        String id = UUID.randomUUID().toString();
+        Path input = store.stagingFile();
+        Path output = store.video(id);
+        boolean saved = false;
+        try {
+            try (var stream = file.getInputStream()) {
+                byte[] header = stream.readNBytes(12);
+                if (
+                    header.length != 12 ||
+                    !new String(header, 4, 4, StandardCharsets.US_ASCII).equals("ftyp")
+                ) {
+                    throw SchoolAccounts.error(400, "请选择 MP4 或 MOV 视频");
+                }
+                try (var destination = Files.newOutputStream(input)) {
+                    destination.write(header);
+                    stream.transferTo(destination);
+                }
+            }
+            MediaCompression.video(input, output);
+            var previous = store.submit(
+                new Entry(
+                    club,
+                    managedClub.getClubName(),
+                    cleanedTitle,
+                    cleanedDescription,
+                    id,
+                    false
+                ),
+                receivedAt
+            );
+            saved = true;
+            if (previous != null) removeTemporary(store.video(previous.video()));
+        } finally {
+            removeTemporary(input);
+            if (!saved) removeTemporary(output);
+        }
+        return Map.of("message", "作品已提交，等待审核");
+    }
+
+    @PostMapping(API + "/review")
+    @ResponseBody
+    public Map<String, String> review(
+        @RequestParam int club,
+        @RequestParam String video,
+        @RequestParam boolean approve,
+        HttpServletRequest request
+    ) throws IOException {
+        requireAdmin(request);
+        store.review(club, video, approve);
+        return Map.of("message", approve ? "已审核通过" : "已撤回通过");
+    }
+
+    @PostMapping(API + "/phase")
+    @ResponseBody
+    public Map<String, String> phase(@RequestParam Phase next, HttpServletRequest request)
+        throws IOException {
+        requireAdmin(request);
+        store.advance(next);
+        return Map.of("message", "评选阶段已更新");
+    }
+
+    @PostMapping(API + "/vote")
+    @ResponseBody
+    public Map<String, String> vote(@RequestParam int club, HttpServletRequest request)
+        throws IOException {
+        var user = accounts.current(request);
+        workspace.mutation(request);
+        if (!student(user)) throw SchoolAccounts.error(403, "请使用学生账号投票");
+        store.vote(SchoolAccounts.key(user.getEmail()), club);
+        return Map.of("message", "投票成功");
+    }
+
+    @GetMapping(PAGE + "/video/{id}")
+    public ResponseEntity<Resource> video(@PathVariable String id, HttpServletRequest request)
+        throws IOException {
+        if (!id.matches("[a-f0-9-]{36}")) throw SchoolAccounts.error(404, "作品不存在");
+        var state = store.read();
+        var entry = state
+            .entries()
+            .values()
+            .stream()
+            .filter(item -> item.video().equals(id))
+            .findFirst()
+            .orElseThrow(() -> SchoolAccounts.error(404, "作品不存在"));
+        if (
+            !entry.approved() || (state.phase() != Phase.VOTING && state.phase() != Phase.RESULTS)
+        ) {
+            var user = viewer(request);
+            if (
+                user == null ||
+                workspace
+                    .clubs(user)
+                    .stream()
+                    .noneMatch(club -> club.getId() == entry.club())
+            ) {
+                throw SchoolAccounts.error(404, "作品不存在");
+            }
+        }
+        Path path = store.video(id);
+        if (!Files.isRegularFile(path)) throw SchoolAccounts.error(404, "作品不存在");
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType("video/mp4"))
+            .cacheControl(CacheControl.noStore())
+            .header("X-Content-Type-Options", "nosniff")
+            .body(new FileSystemResource(path));
+    }
+
+    private UserBase viewer(HttpServletRequest request) {
+        try {
+            return accounts.current(request);
+        } catch (ResponseStatusException e) {
+            if (e.getStatusCode().value() == 401 || e.getStatusCode().value() == 403) return null;
+            throw e;
+        }
+    }
+
+    private void requireAdmin(HttpServletRequest request) {
+        if (!(accounts.current(request) instanceof Admin)) throw SchoolAccounts.error(
+            403,
+            "仅管理员可操作"
+        );
+        workspace.mutation(request);
+    }
+
+    private static boolean student(UserBase user) {
+        return user instanceof User || user instanceof ClubPresident;
+    }
+
+    private static void removeTemporary(Path path) {
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException e) {
+            LoggerFactory.getLogger(ExhibitionController.class).warn(
+                "Unable to remove exhibition media {}",
+                path,
+                e
+            );
+        }
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> error(ResponseStatusException e) {
+        return ResponseEntity.status(e.getStatusCode()).body(
+            Map.of("message", Objects.toString(e.getReason(), "请求失败"))
+        );
+    }
+}
