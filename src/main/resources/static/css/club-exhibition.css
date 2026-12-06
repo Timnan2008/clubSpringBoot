@@ -52,7 +52,7 @@ header p { margin: .5rem 0 0; }
   overflow-wrap: anywhere;
 }
 
-form { display: grid; gap: .9rem; justify-items: start; }
+form { display: grid; grid-template-columns: minmax(0, 1fr); gap: .9rem; justify-items: start; }
 form p { margin: 0; }
 form p:empty { display: none; }
 label { display: grid; gap: .35rem; width: 100%; }
@@ -124,13 +124,4 @@ header p { color: #f1def8; }
     from { opacity: 0; transform: translateY(.45rem); }
     to { opacity: 1; transform: translateY(0); }
   }
-}
-
-@media (min-width: 54rem) {
-  #submission-title + p + form {
-    grid-template-columns: minmax(12rem, .75fr) minmax(0, 1.25fr);
-    align-items: start;
-  }
-  #submission-title + p + form button,
-  #submission-title + p + form p { grid-column: 1 / -1; }
 }

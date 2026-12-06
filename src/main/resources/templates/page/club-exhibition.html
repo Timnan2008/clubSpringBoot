@@ -6,7 +6,7 @@
     <link rel="icon" href="/other%20photo/WFL-logo.png" />
     <link rel="stylesheet" href="/javascript/darkveil/home.css?v=20260912-25" />
     <script defer src="/javascript/darkveil/home.js?v=20260912-25"></script>
-    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261206-3" />
+    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261206-4" />
     <script defer src="/javascript/club-exhibition.js?v=20261206-2"></script>
     <title>优秀社长评选 · 青浦世外社团</title>
   </head>
@@ -57,7 +57,7 @@
               <option
                 th:each="club : ${choices}"
                 th:value="${club.id}"
-                th:text="${club.clubName + (entries.containsKey(club.id) ? '（已提交）' : '')}"
+                th:text="${club.clubName}"
               ></option>
             </select>
           </label>
