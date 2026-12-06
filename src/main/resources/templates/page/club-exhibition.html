@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="/javascript/darkveil/home.css?v=20260912-25" />
     <script defer src="/javascript/darkveil/home.js?v=20260912-25"></script>
     <link rel="stylesheet" href="/css/club-exhibition.css?v=20261206-4" />
-    <script defer src="/javascript/club-exhibition.js?v=20261206-2"></script>
+    <script defer src="/javascript/club-exhibition.js?v=20261206-5"></script>
     <title>优秀社长评选 · 青浦世外社团</title>
   </head>
   <body>
@@ -48,6 +48,7 @@
           action="/api/club-exhibition/submission"
           method="post"
           enctype="multipart/form-data"
+          data-upload
           data-action
         >
           <label
@@ -63,9 +64,8 @@
           </label>
           <label class="upload-field">
             <strong>选择作品文件</strong>
-            <small>视频 MP4 / MOV · 演示文稿 PPTX · PDF · 图片 JPG / PNG</small>
-            <input name="file" type="file" accept=".mp4,.mov,.pptx,.pdf,.jpg,.jpeg,.png" required />
-            <small>文件上限 190 MB，图片上限 20 MB。PPTX 和 PDF 可下载查看。</small>
+            <input name="file" type="file" required />
+            <small>支持任意文件格式，可下载查看原文件。</small>
           </label>
           <button type="submit">提交作品</button>
         </form>
@@ -151,7 +151,7 @@
             ></video>
             <a
               class="work-image"
-              th:if="${entry.fileFormat().name() == 'IMAGE'}"
+              th:if="${entry.fileFormat().inlineImage()}"
               th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
             >
               <img
@@ -162,10 +162,9 @@
             </a>
             <a
               class="download"
-              th:if="${entry.fileFormat().name() == 'PDF' || entry.fileFormat().name() == 'SLIDES'}"
-              th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
-              th:text="${'下载 ' + entry.fileFormat().label()}"
-            ></a>
+              th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()},download=true)}"
+              >下载作品</a
+            >
             <p
               th:if="${phase == 'RESULTS'}"
               th:text="${(counts.containsKey(entry.club()) ? counts.get(entry.club()) : 0) + ' 票'}"

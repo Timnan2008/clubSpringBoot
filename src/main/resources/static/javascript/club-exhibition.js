@@ -10,22 +10,25 @@ for (const form of exhibition.querySelectorAll("[data-action]")) {
 
     const button = form.querySelector("button[type=submit]");
     const file = form.querySelector("input[type=file]")?.files[0];
-    if (file && file.size > 190 * 1024 * 1024) {
-      status.textContent = "文件超过 190 MB，请压缩后重试。";
-      return;
+    const url = new URL(form.action);
+    if (form.hasAttribute("data-upload")) {
+      if (!file) return;
+      url.searchParams.set("club", form.elements.club.value);
     }
 
     button.disabled = true;
     status.textContent = file ? "正在上传…" : "正在提交…";
     const request = new XMLHttpRequest();
-    request.open("POST", form.action);
+    request.open("POST", url);
     request.setRequestHeader("X-Workspace-Token", exhibition.dataset.token);
     request.responseType = "json";
     if (file) {
+      request.setRequestHeader("Content-Type", "application/octet-stream");
+      request.setRequestHeader("X-Exhibition-Filename", encodeURIComponent(file.name));
       request.upload.addEventListener("progress", ({ lengthComputable, loaded, total }) => {
         if (lengthComputable) {
           status.textContent = loaded === total
-            ? "上传完成，正在处理作品，请保持页面开启。"
+            ? "上传完成，正在保存作品，请保持页面开启。"
             : `正在上传 ${Math.round(loaded / total * 100)}%`;
         }
       });
@@ -45,6 +48,6 @@ for (const form of exhibition.querySelectorAll("[data-action]")) {
       button.disabled = false;
       status.textContent = "连接中断，请刷新页面确认提交状态。";
     });
-    request.send(new FormData(form));
+    request.send(file || new FormData(form));
   });
 }

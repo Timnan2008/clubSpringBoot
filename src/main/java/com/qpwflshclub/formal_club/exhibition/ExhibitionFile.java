@@ -1,96 +1,57 @@
 package com.qpwflshclub.formal_club.exhibition;
 
-import com.qpwflshclub.formal_club.social.MediaCompression;
-import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.zip.ZipException;
-import java.util.zip.ZipFile;
 
 public enum ExhibitionFile {
-    VIDEO("mp4", "video/mp4", "视频"),
-    IMAGE("jpg", "image/jpeg", "图片"),
-    PDF("pdf", "application/pdf", "PDF"),
+    VIDEO("mp4", "video/mp4", false),
+    IMAGE("jpg", "image/jpeg", false),
+    PNG("png", "image/png", false),
+    PDF("pdf", "application/pdf", true),
     SLIDES(
         "pptx",
         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        "PPTX"
-    );
+        true
+    ),
+    ORIGINAL("bin", "application/octet-stream", true);
 
     final String extension;
     final String contentType;
-    final String label;
+    final boolean attachment;
 
-    ExhibitionFile(String extension, String contentType, String label) {
+    ExhibitionFile(String extension, String contentType, boolean attachment) {
         this.extension = extension;
         this.contentType = contentType;
-        this.label = label;
+        this.attachment = attachment;
     }
 
-    public String label() {
-        return label;
+    public boolean inlineImage() {
+        return this == IMAGE || this == PNG;
     }
 
-    static ExhibitionFile fromName(String filename) {
-        String name = Objects.toString(filename, "").toLowerCase(Locale.ROOT);
-        return switch (name.substring(name.lastIndexOf('.') + 1)) {
-            case "mp4", "mov" -> VIDEO;
-            case "jpg", "jpeg", "png" -> IMAGE;
-            case "pdf" -> PDF;
-            case "pptx" -> SLIDES;
-            default -> throw SchoolAccounts.error(400, "支持 MP4、MOV、PPTX、PDF、JPG 和 PNG");
-        };
-    }
-
-    void prepare(Path source, Path target) throws IOException {
-        switch (this) {
-            case VIDEO -> {
-                requireSignature(source, 4, "ftyp");
-                MediaCompression.video(source, target);
-            }
-            case IMAGE -> {
-                if (Files.size(source) > 20L * 1024 * 1024) {
-                    throw SchoolAccounts.error(400, "图片不能超过 20 MB");
-                }
-                Files.write(
-                    target,
-                    MediaCompression.image(Files.readAllBytes(source), 2400, false)
-                );
-            }
-            case PDF -> {
-                requireSignature(source, 0, "%PDF-");
-                Files.move(source, target);
-            }
-            case SLIDES -> {
-                try (var zip = new ZipFile(source.toFile())) {
-                    if (
-                        zip.getEntry("[Content_Types].xml") == null ||
-                        zip.getEntry("ppt/presentation.xml") == null
-                    ) {
-                        throw SchoolAccounts.error(400, "无法读取 PPTX，请用 PowerPoint 重新保存");
-                    }
-                } catch (ZipException e) {
-                    throw SchoolAccounts.error(400, "无法读取 PPTX，请用 PowerPoint 重新保存");
-                }
-                Files.move(source, target);
-            }
-        }
-    }
-
-    private void requireSignature(Path file, int offset, String signature) throws IOException {
+    static ExhibitionFile detect(Path file, String name) throws IOException {
+        String lower = Objects.toString(name, "").toLowerCase(Locale.ROOT);
+        String signature;
         try (var stream = Files.newInputStream(file)) {
-            stream.skipNBytes(Math.min(offset, Files.size(file)));
-            var header = new String(
-                stream.readNBytes(signature.length()),
-                StandardCharsets.US_ASCII
-            );
-            if (!header.equals(signature)) throw SchoolAccounts.error(
-                400,
-                "文件内容与所选格式不符"
-            );
+            signature = HexFormat.of().formatHex(stream.readNBytes(12));
         }
+        if (
+            lower.endsWith(".mp4") &&
+            signature.length() >= 16 &&
+            signature.startsWith("66747970", 8)
+        ) {
+            return VIDEO;
+        }
+        if ((lower.endsWith(".jpg") || lower.endsWith(".jpeg")) && signature.startsWith("ffd8ff")) {
+            return IMAGE;
+        }
+        if (lower.endsWith(".png") && signature.startsWith("89504e470d0a1a0a")) {
+            return PNG;
+        }
+        return ORIGINAL;
     }
 }

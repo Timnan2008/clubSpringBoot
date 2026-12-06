@@ -10,6 +10,9 @@ import com.qpwflshclub.formal_club.workspace.service.WorkspaceAccess;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.text.Collator;
 import java.time.Instant;
@@ -31,7 +34,6 @@ public class ExhibitionController {
 
     private static final String PAGE = "/page/club-exhibition";
     private static final String API = "/api/club-exhibition";
-    private static final long MAX_FILE = 190L * 1024 * 1024;
     private static final DateTimeFormatter CHINA_TIME = DateTimeFormatter.ofPattern(
         "M 月 d 日 HH:mm"
     ).withZone(ZoneId.of("Asia/Shanghai"));
@@ -124,11 +126,40 @@ public class ExhibitionController {
         return "page/club-exhibition";
     }
 
-    @PostMapping(API + "/submission")
+    @PostMapping(value = API + "/submission", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
     @ResponseBody
     public Map<String, String> submit(
         @RequestParam int club,
+        @RequestHeader("X-Exhibition-Filename") String filename,
+        HttpServletRequest request
+    ) throws IOException {
+        String decoded;
+        try {
+            decoded = URLDecoder.decode(filename, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            throw SchoolAccounts.error(400, "无法读取文件名，请重新选择文件");
+        }
+        try (var stream = request.getInputStream()) {
+            return saveSubmission(club, decoded, stream, request);
+        }
+    }
+
+    @PostMapping(value = API + "/submission", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseBody
+    public Map<String, String> submitMultipart(
+        @RequestParam int club,
         @RequestParam MultipartFile file,
+        HttpServletRequest request
+    ) throws IOException {
+        try (var stream = file.getInputStream()) {
+            return saveSubmission(club, file.getOriginalFilename(), stream, request);
+        }
+    }
+
+    private Map<String, String> saveSubmission(
+        int club,
+        String filename,
+        InputStream stream,
         HttpServletRequest request
     ) throws IOException {
         Instant receivedAt = Instant.now();
@@ -141,17 +172,16 @@ public class ExhibitionController {
         if (store.read().effectivePhase(receivedAt, store.deadline) != Phase.SUBMISSION) {
             throw SchoolAccounts.error(409, "作品提交已截止");
         }
-        if (file.isEmpty() || file.getSize() > MAX_FILE) {
-            throw SchoolAccounts.error(400, "请选择 190 MB 以内的作品文件");
-        }
-        ExhibitionFile format = ExhibitionFile.fromName(file.getOriginalFilename());
+        String name = cleanFilename(filename);
         String id = UUID.randomUUID().toString();
         Path input = store.stagingFile();
-        Path output = store.file(id, format);
+        Path output = null;
         boolean saved = false;
         try {
-            file.transferTo(input);
-            format.prepare(input, output);
+            Files.copy(stream, input, StandardCopyOption.REPLACE_EXISTING);
+            ExhibitionFile format = ExhibitionFile.detect(input, name);
+            output = store.file(id, format);
+            Files.move(input, output, StandardCopyOption.ATOMIC_MOVE);
             var previous = store.submit(
                 new Entry(
                     club,
@@ -161,7 +191,8 @@ public class ExhibitionController {
                     id,
                     false,
                     format,
-                    SchoolAccounts.key(user.getEmail())
+                    SchoolAccounts.key(user.getEmail()),
+                    name
                 ),
                 receivedAt,
                 canManageClub
@@ -172,9 +203,18 @@ public class ExhibitionController {
             );
         } finally {
             removeTemporary(input);
-            if (!saved) removeTemporary(output);
+            if (!saved && output != null) removeTemporary(output);
         }
         return Map.of("message", "作品已提交，等待审核");
+    }
+
+    private static String cleanFilename(String filename) {
+        String name = Objects.toString(filename, "").replace('\\', '/');
+        name = name
+            .substring(name.lastIndexOf('/') + 1)
+            .replaceAll("[\\p{Cntrl}]", "")
+            .strip();
+        return name.isEmpty() ? "作品文件" : name;
     }
 
     @PostMapping(API + "/review")
@@ -211,8 +251,11 @@ public class ExhibitionController {
     }
 
     @GetMapping({ PAGE + "/video/{id}", PAGE + "/file/{id}" })
-    public ResponseEntity<Resource> video(@PathVariable String id, HttpServletRequest request)
-        throws IOException {
+    public ResponseEntity<Resource> video(
+        @PathVariable String id,
+        @RequestParam(defaultValue = "false") boolean download,
+        HttpServletRequest request
+    ) throws IOException {
         if (!id.matches("[a-f0-9-]{36}")) throw SchoolAccounts.error(404, "作品不存在");
         var state = store.read();
         var entry = state
@@ -240,11 +283,17 @@ public class ExhibitionController {
         var response = ResponseEntity.ok().contentType(
             MediaType.parseMediaType(format.contentType)
         );
-        if (format == ExhibitionFile.SLIDES || format == ExhibitionFile.PDF) {
+        if (download || format.attachment) {
             response.header(
                 HttpHeaders.CONTENT_DISPOSITION,
                 ContentDisposition.attachment()
-                    .filename("exhibition-" + id + "." + format.extension)
+                    .filename(
+                        Objects.requireNonNullElse(
+                            entry.originalName(),
+                            "exhibition-" + id + "." + format.extension
+                        ),
+                        StandardCharsets.UTF_8
+                    )
                     .build()
                     .toString()
             );

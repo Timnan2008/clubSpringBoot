@@ -28,7 +28,8 @@ public class ExhibitionStore {
         String video,
         boolean approved,
         ExhibitionFile format,
-        String submitter
+        String submitter,
+        String originalName
     ) {
         public Entry(
             int club,
@@ -38,7 +39,17 @@ public class ExhibitionStore {
             String video,
             boolean approved
         ) {
-            this(club, clubName, title, description, video, approved, ExhibitionFile.VIDEO, null);
+            this(
+                club,
+                clubName,
+                title,
+                description,
+                video,
+                approved,
+                ExhibitionFile.VIDEO,
+                null,
+                null
+            );
         }
 
         public ExhibitionFile fileFormat() {
@@ -54,7 +65,8 @@ public class ExhibitionStore {
                 video,
                 value,
                 fileFormat(),
-                submitter
+                submitter,
+                originalName
             );
         }
     }
@@ -96,7 +108,7 @@ public class ExhibitionStore {
 
     Path stagingFile() throws IOException {
         Files.createDirectories(root);
-        return Files.createTempFile(root, "upload-", ".mp4");
+        return Files.createTempFile(root, "upload-", ".part");
     }
 
     synchronized Entry submit(Entry entry, Instant receivedAt, boolean canManageClub)
