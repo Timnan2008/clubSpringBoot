@@ -4,11 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/other%20photo/WFL-logo.png" />
-    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261206-2" />
+    <link rel="stylesheet" href="/javascript/darkveil/home.css?v=20260912-25" />
+    <script defer src="/javascript/darkveil/home.js?v=20260912-25"></script>
+    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261206-3" />
     <script defer src="/javascript/club-exhibition.js?v=20261206-2"></script>
     <title>优秀社长评选 · 青浦世外社团</title>
   </head>
   <body>
+    <div class="exhibition-backdrop" aria-hidden="true">
+      <div id="darkveil-background"></div>
+    </div>
     <main id="exhibition" th:data-token="${token}">
       <nav aria-label="网站导航">
         <a class="brand" href="/"
@@ -34,7 +39,7 @@
 
       <section
         class="panel"
-        th:if="${phase == 'SUBMISSION' && !manageable.isEmpty()}"
+        th:if="${phase == 'SUBMISSION' && !choices.isEmpty()}"
         aria-labelledby="submission-title"
       >
         <h2 id="submission-title">提交社团展示作品</h2>
@@ -48,16 +53,13 @@
           <label
             >社团
             <select name="club" required>
+              <option value="" selected disabled>请选择社团</option>
               <option
-                th:each="club : ${manageable}"
+                th:each="club : ${choices}"
                 th:value="${club.id}"
                 th:text="${club.clubName + (entries.containsKey(club.id) ? '（已提交）' : '')}"
               ></option>
             </select>
-          </label>
-          <label>作品标题 <input name="title" maxlength="80" required /></label>
-          <label
-            >作品简介（选填） <textarea name="description" maxlength="400" rows="3"></textarea>
           </label>
           <label class="upload-field">
             <strong>选择作品文件</strong>
@@ -71,23 +73,15 @@
 
       <section
         class="panel"
-        th:if="${!admin && !manageable.isEmpty()}"
+        th:if="${!admin && !ownEntries.isEmpty()}"
         aria-labelledby="submitted-title"
       >
-        <h2 id="submitted-title">我管理的社团</h2>
+        <h2 id="submitted-title">投稿记录</h2>
         <ul>
-          <li th:each="club : ${manageable}" th:with="entry=${entries.get(club.id)}">
-            <strong th:text="${club.clubName}"></strong>
-            <span th:if="${entry == null}"> · 尚未提交</span>
-            <a
-              th:if="${entry != null}"
-              th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
-              th:text="${entry.title()}"
-            ></a>
-            <span
-              th:if="${entry != null}"
-              th:text="${entry.approved() ? ' · 审核通过' : ' · 待审核'}"
-            ></span>
+          <li th:each="entry : ${ownEntries}">
+            <strong th:text="${entry.clubName()}"></strong>
+            <a th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}">查看作品</a>
+            <span th:text="${entry.approved() ? ' · 审核通过' : ' · 待审核'}"></span>
           </li>
         </ul>
       </section>
@@ -115,10 +109,7 @@
         <ul th:if="${!entries.isEmpty()}">
           <li th:each="entry : ${entries.values()}">
             <strong th:text="${entry.clubName()}"></strong>
-            <a
-              th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
-              th:text="${entry.title()}"
-            ></a>
+            <a th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}">查看作品</a>
             <span th:text="${entry.approved() ? ' · 审核通过' : ' · 待审核'}"></span>
             <form
               class="review"
@@ -150,8 +141,7 @@
         <p th:if="${phase == 'VOTING' && loggedIn && !canVote}">请使用学生账号投票。</p>
         <div class="gallery">
           <article class="panel" th:each="entry : ${visible}">
-            <p class="club-name" th:text="${entry.clubName()}"></p>
-            <h3 th:text="${entry.title()}"></h3>
+            <h3 th:text="${entry.clubName()}"></h3>
             <video
               th:if="${entry.fileFormat().name() == 'VIDEO'}"
               controls
@@ -167,7 +157,7 @@
               <img
                 loading="lazy"
                 th:src="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
-                th:alt="${entry.title()}"
+                th:alt="${entry.clubName()}"
               />
             </a>
             <a
@@ -176,11 +166,6 @@
               th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
               th:text="${'下载 ' + entry.fileFormat().label()}"
             ></a>
-            <p
-              class="description"
-              th:if="${!entry.description().isEmpty()}"
-              th:text="${entry.description()}"
-            ></p>
             <p
               th:if="${phase == 'RESULTS'}"
               th:text="${(counts.containsKey(entry.club()) ? counts.get(entry.club()) : 0) + ' 票'}"
@@ -191,7 +176,7 @@
               action="/api/club-exhibition/vote"
               method="post"
               data-action
-              th:attr="data-confirm=${'确定投给「' + entry.title() + '」？提交后不可更改。'}"
+              th:attr="data-confirm=${'确定投给「' + entry.clubName() + '」？提交后不可更改。'}"
             >
               <input type="hidden" name="club" th:value="${entry.club()}" />
               <button type="submit">投给这个作品</button>

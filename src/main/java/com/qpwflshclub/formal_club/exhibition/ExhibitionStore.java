@@ -27,7 +27,8 @@ public class ExhibitionStore {
         String description,
         String video,
         boolean approved,
-        ExhibitionFile format
+        ExhibitionFile format,
+        String submitter
     ) {
         public Entry(
             int club,
@@ -37,7 +38,7 @@ public class ExhibitionStore {
             String video,
             boolean approved
         ) {
-            this(club, clubName, title, description, video, approved, ExhibitionFile.VIDEO);
+            this(club, clubName, title, description, video, approved, ExhibitionFile.VIDEO, null);
         }
 
         public ExhibitionFile fileFormat() {
@@ -45,7 +46,16 @@ public class ExhibitionStore {
         }
 
         Entry approved(boolean value) {
-            return new Entry(club, clubName, title, description, video, value, fileFormat());
+            return new Entry(
+                club,
+                clubName,
+                title,
+                description,
+                video,
+                value,
+                fileFormat(),
+                submitter
+            );
         }
     }
 
@@ -89,12 +99,21 @@ public class ExhibitionStore {
         return Files.createTempFile(root, "upload-", ".mp4");
     }
 
-    synchronized Entry submit(Entry entry, Instant receivedAt) throws IOException {
+    synchronized Entry submit(Entry entry, Instant receivedAt, boolean canManageClub)
+        throws IOException {
         State state = read();
         if (state.phase() != Phase.SUBMISSION || !receivedAt.isBefore(deadline)) {
             throw conflict("作品提交已截止");
         }
-        Entry previous = state.entries().put(entry.club(), entry);
+        Entry previous = state.entries().get(entry.club());
+        if (
+            previous != null &&
+            !canManageClub &&
+            !Objects.equals(previous.submitter(), entry.submitter())
+        ) {
+            throw conflict("该社团已有作品，请由原投稿者或社团负责人更新");
+        }
+        state.entries().put(entry.club(), entry);
         save(state);
         return previous;
     }

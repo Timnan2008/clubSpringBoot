@@ -1,15 +1,17 @@
 package com.qpwflshclub.formal_club.exhibition;
 
+import com.qpwflshclub.formal_club.Clubs.pojo.Club;
+import com.qpwflshclub.formal_club.Clubs.repository.ClubRepository;
 import com.qpwflshclub.formal_club.User.pojo.*;
 import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Entry;
 import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Phase;
-import com.qpwflshclub.formal_club.social.ContentModeration;
 import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
 import com.qpwflshclub.formal_club.workspace.service.WorkspaceAccess;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.file.*;
+import java.text.Collator;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -37,15 +39,18 @@ public class ExhibitionController {
     private final ExhibitionStore store;
     private final SchoolAccounts accounts;
     private final WorkspaceAccess workspace;
+    private final ClubRepository clubs;
 
     public ExhibitionController(
         ExhibitionStore store,
         SchoolAccounts accounts,
-        WorkspaceAccess workspace
+        WorkspaceAccess workspace,
+        ClubRepository clubs
     ) {
         this.store = store;
         this.accounts = accounts;
         this.workspace = workspace;
+        this.clubs = clubs;
     }
 
     @GetMapping(PAGE)
@@ -56,10 +61,34 @@ public class ExhibitionController {
         var phase = state.effectivePhase(Instant.now(), store.deadline);
         var user = viewer(request);
         boolean admin = user instanceof Admin;
-        var manageable =
-            user == null
-                ? List.<com.qpwflshclub.formal_club.Clubs.pojo.Club>of()
-                : workspace.clubs(user);
+        var manageable = user == null ? List.<Club>of() : workspace.clubs(user);
+        var account = user == null ? null : SchoolAccounts.key(user.getEmail());
+        var choices =
+            user == null || phase != Phase.SUBMISSION
+                ? List.<Club>of()
+                : clubs
+                      .findAll()
+                      .stream()
+                      .sorted(
+                          Comparator.comparing(
+                              Club::getClubName,
+                              Comparator.nullsLast(Collator.getInstance(Locale.SIMPLIFIED_CHINESE))
+                          )
+                      )
+                      .toList();
+        var ownEntries =
+            account == null
+                ? List.<Entry>of()
+                : state
+                      .entries()
+                      .values()
+                      .stream()
+                      .filter(
+                          entry ->
+                              account.equals(entry.submitter()) ||
+                              canManage(manageable, entry.club())
+                      )
+                      .toList();
         Map<Integer, Long> counts =
             phase == Phase.RESULTS
                 ? state
@@ -86,13 +115,12 @@ public class ExhibitionController {
         model.addAttribute("canVote", student(user));
         model.addAttribute("token", user == null ? "" : workspace.token(request));
         model.addAttribute("manageable", manageable);
+        model.addAttribute("choices", choices);
+        model.addAttribute("ownEntries", ownEntries);
         model.addAttribute("entries", state.entries());
         model.addAttribute("visible", visible);
         model.addAttribute("counts", counts);
-        model.addAttribute(
-            "voted",
-            user == null ? null : state.votes().get(SchoolAccounts.key(user.getEmail()))
-        );
+        model.addAttribute("voted", account == null ? null : state.votes().get(account));
         return "page/club-exhibition";
     }
 
@@ -100,28 +128,19 @@ public class ExhibitionController {
     @ResponseBody
     public Map<String, String> submit(
         @RequestParam int club,
-        @RequestParam String title,
-        @RequestParam(defaultValue = "") String description,
         @RequestParam MultipartFile file,
         HttpServletRequest request
     ) throws IOException {
         Instant receivedAt = Instant.now();
         var user = accounts.current(request);
-        var managedClub = workspace.require(user, club);
         workspace.mutation(request);
+        var selected = clubs
+            .findById(club)
+            .orElseThrow(() -> SchoolAccounts.error(400, "请选择有效社团"));
+        boolean canManageClub = canManage(workspace.clubs(user), club);
         if (store.read().effectivePhase(receivedAt, store.deadline) != Phase.SUBMISSION) {
             throw SchoolAccounts.error(409, "作品提交已截止");
         }
-        String cleanedTitle = title.strip();
-        String cleanedDescription = description.strip();
-        if (
-            cleanedTitle.isEmpty() ||
-            cleanedTitle.length() > 80 ||
-            cleanedDescription.length() > 400
-        ) {
-            throw SchoolAccounts.error(400, "标题需为 1–80 字，简介最多 400 字");
-        }
-        ContentModeration.check(cleanedTitle, cleanedDescription);
         if (file.isEmpty() || file.getSize() > MAX_FILE) {
             throw SchoolAccounts.error(400, "请选择 190 MB 以内的作品文件");
         }
@@ -136,14 +155,16 @@ public class ExhibitionController {
             var previous = store.submit(
                 new Entry(
                     club,
-                    managedClub.getClubName(),
-                    cleanedTitle,
-                    cleanedDescription,
+                    selected.getClubName(),
+                    "",
+                    "",
                     id,
                     false,
-                    format
+                    format,
+                    SchoolAccounts.key(user.getEmail())
                 ),
-                receivedAt
+                receivedAt,
+                canManageClub
             );
             saved = true;
             if (previous != null) removeTemporary(
@@ -207,10 +228,8 @@ public class ExhibitionController {
             var user = viewer(request);
             if (
                 user == null ||
-                workspace
-                    .clubs(user)
-                    .stream()
-                    .noneMatch(club -> club.getId() == entry.club())
+                (!SchoolAccounts.key(user.getEmail()).equals(entry.submitter()) &&
+                    !canManage(workspace.clubs(user), entry.club()))
             ) {
                 throw SchoolAccounts.error(404, "作品不存在");
             }
@@ -234,6 +253,10 @@ public class ExhibitionController {
             .cacheControl(CacheControl.noStore())
             .header("X-Content-Type-Options", "nosniff")
             .body(new FileSystemResource(path));
+    }
+
+    private static boolean canManage(List<Club> manageable, int club) {
+        return manageable.stream().anyMatch(item -> item.getId() == club);
     }
 
     private UserBase viewer(HttpServletRequest request) {

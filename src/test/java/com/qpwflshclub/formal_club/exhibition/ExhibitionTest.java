@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.qpwflshclub.formal_club.Clubs.pojo.Club;
+import com.qpwflshclub.formal_club.Clubs.repository.ClubRepository;
 import com.qpwflshclub.formal_club.User.pojo.Admin;
 import com.qpwflshclub.formal_club.User.pojo.User;
 import com.qpwflshclub.formal_club.User.service.IUserService;
@@ -42,15 +43,15 @@ class ExhibitionTest {
         var first = entry(1);
         var replacement = entry(1);
         var second = entry(2);
-        store.submit(first, Instant.now());
-        store.submit(second, Instant.now());
-        store.submit(replacement, Instant.now());
+        store.submit(first, Instant.now(), true);
+        store.submit(second, Instant.now(), true);
+        store.submit(replacement, Instant.now(), true);
         assertThrows(ResponseStatusException.class, () -> store.review(1, first.video(), true));
         store.review(1, replacement.video(), true);
         store.review(2, second.video(), true);
         store.advance(Phase.REVIEW);
         store.advance(Phase.VOTING);
-        assertThrows(ResponseStatusException.class, () -> store.submit(first, Instant.now()));
+        assertThrows(ResponseStatusException.class, () -> store.submit(first, Instant.now(), true));
         try (var pool = Executors.newFixedThreadPool(2)) {
             var one = pool.submit(() -> cast(store, 1));
             var two = pool.submit(() -> cast(store, 2));
@@ -68,7 +69,7 @@ class ExhibitionTest {
     void pageRendersAllStagesAndUnapprovedMediaStaysPrivate() throws Exception {
         var store = store();
         var entry = entry(1);
-        store.submit(entry, Instant.now());
+        store.submit(entry, Instant.now(), true);
         Files.writeString(store.video(entry.video()), "video");
 
         var admin = new Admin();
@@ -97,7 +98,7 @@ class ExhibitionTest {
         views.setTemplateEngine(engine);
         views.setCharacterEncoding("UTF-8");
         var mvc = MockMvcBuilders.standaloneSetup(
-            new ExhibitionController(store, accounts, workspace)
+            new ExhibitionController(store, accounts, workspace, mock(ClubRepository.class))
         )
             .setViewResolvers(views)
             .build();
@@ -182,6 +183,37 @@ class ExhibitionTest {
             ExhibitionFile.PDF.prepare(savedSlides, directory.resolve("mismatch.pdf"))
         );
         assertThrows(ResponseStatusException.class, () -> ExhibitionFile.fromName("macro.pptm"));
+    }
+
+    @Test
+    void submittingWithoutClubRoleWorksAndProtectsExistingSubmission() throws Exception {
+        var store = store();
+        var first = new Entry(
+            2,
+            "另一个社团",
+            "",
+            "",
+            UUID.randomUUID().toString(),
+            false,
+            ExhibitionFile.VIDEO,
+            "first"
+        );
+        var second = new Entry(
+            2,
+            "另一个社团",
+            "",
+            "",
+            UUID.randomUUID().toString(),
+            false,
+            ExhibitionFile.VIDEO,
+            "second"
+        );
+        assertNull(store.submit(first, Instant.now(), false));
+        assertThrows(ResponseStatusException.class, () ->
+            store.submit(second, Instant.now(), false)
+        );
+        assertEquals(first, store.read().entries().get(2));
+        assertEquals(first, store.submit(second, Instant.now(), true));
     }
 
     private ExhibitionStore store() {
