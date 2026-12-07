@@ -6,7 +6,7 @@
     <link rel="icon" href="/other%20photo/WFL-logo.png" />
     <link rel="stylesheet" href="/javascript/darkveil/home.css?v=20260912-25" />
     <script defer src="/javascript/darkveil/home.js?v=20260912-25"></script>
-    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261206-4" />
+    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261207-1" />
     <script defer src="/javascript/club-exhibition.js?v=20261206-5"></script>
     <title>优秀社长评选 · 青浦世外社团</title>
   </head>
@@ -15,14 +15,14 @@
       <div id="darkveil-background"></div>
     </div>
     <main id="exhibition" th:data-token="${token}">
-      <nav aria-label="网站导航">
-        <a class="brand" href="/"
-          ><img src="/other%20photo/WFL-logo.png" alt="" width="30" height="38" />社团官网</a
-        >
-        <a th:if="${!loggedIn}" href="/page/user/login?next=%2Fpage%2Fclub-exhibition"
-          >登录校园账号</a
-        >
-        <a th:if="${!manageable.isEmpty()}" href="/page/club/workspace">社团工作台</a>
+      <nav class="exhibition-nav" aria-label="网站导航">
+        <a class="brand" href="/">
+          <span class="brand-mark"><img src="/other%20photo/WFL-logo.png" alt="" width="24" height="30" /></span>
+          <span>社团官网</span>
+        </a>
+        <a class="nav-action" th:if="${!loggedIn}" href="/page/user/login?next=%2Fpage%2Fclub-exhibition"
+          >登录校园账号</a>
+        <a class="nav-action" th:if="${!manageable.isEmpty()}" href="/page/club/workspace">社团工作台</a>
       </nav>
 
       <header>

@@ -35,7 +35,6 @@ body {
   background: #08040f45;
 }
 main { position: relative; max-width: 76rem; margin: auto; padding: 1.5rem clamp(1rem, 5vw, 4rem) 4rem; }
-nav { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
 a { color: var(--accent); text-underline-offset: .25em; }
 header { padding: 2rem 0 1.5rem; }
 h1 { margin: 0; font-size: clamp(2rem, 1.2rem + 3vw, 3.5rem); }
@@ -83,9 +82,50 @@ li + li { margin-top: .85rem; }
 .gallery .panel { margin: 0; }
 video { width: 100%; aspect-ratio: 16 / 9; background: #10121a; border-radius: .5rem; }
 
-nav { align-items: center; min-height: 3rem; }
-.brand { display: inline-flex; align-items: center; gap: .65rem; font-weight: 650; text-decoration: none; }
-.brand img { object-fit: contain; }
+.exhibition-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .5rem .75rem;
+}
+.exhibition-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  max-width: 100%;
+  border-radius: .625rem;
+  text-decoration: none;
+}
+.exhibition-nav a:hover { background: #ffffff12; }
+.brand {
+  gap: .5rem;
+  padding: .25rem .75rem .25rem .375rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 650;
+}
+.brand-mark {
+  display: grid;
+  flex: 0 0 2rem;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  overflow: hidden;
+  border-radius: .375rem;
+  background: #fff;
+}
+.brand-mark img { display: block; object-fit: contain; }
+.nav-action {
+  margin-inline-start: auto;
+  padding: .375rem .625rem;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 25rem) {
+  .exhibition-nav a { font-size: .875rem; }
+  .brand { padding-inline-end: .625rem; }
+}
 header {
   position: relative;
   overflow: clip;

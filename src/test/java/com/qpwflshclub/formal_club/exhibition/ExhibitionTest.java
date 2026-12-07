@@ -93,8 +93,14 @@ class ExhibitionTest {
         var views = new ThymeleafViewResolver();
         views.setTemplateEngine(engine);
         views.setCharacterEncoding("UTF-8");
+        var submissionClub = new Club();
+        submissionClub.setId(2);
+        submissionClub.setClubName("社团二");
+        var clubs = mock(ClubRepository.class);
+        when(clubs.findAll()).thenReturn(List.of(club, submissionClub));
+        when(clubs.findById(2)).thenReturn(Optional.of(submissionClub));
         var mvc = MockMvcBuilders.standaloneSetup(
-            new ExhibitionController(store, accounts, workspace, mock(ClubRepository.class))
+            new ExhibitionController(store, accounts, workspace, clubs)
         )
             .setViewResolvers(views)
             .build();
@@ -110,6 +116,26 @@ class ExhibitionTest {
         mvc.perform(get(page).session(adminSession))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("审核通过")));
+        mvc.perform(get(page).session(studentSession))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("社团二")));
+        mvc.perform(
+            post("/api/club-exhibition/submission")
+                .session(studentSession)
+                .header("X-Workspace-Token", "test")
+                .header("X-Exhibition-Filename", "demo.mp4")
+                .contentType("application/octet-stream")
+                .param("club", "2")
+                .content(new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'})
+        )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.message").value("作品已提交，等待审核"));
+        var submission = store.read().entries().get(2);
+        assertEquals(SchoolAccounts.key(student.getEmail()), submission.submitter());
+        assertFalse(submission.approved());
+        mvc.perform(get(page).session(studentSession))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("待审核")));
         mvc.perform(get(video)).andExpect(status().isNotFound());
         mvc.perform(get(video).session(adminSession)).andExpect(status().isOk());
         mvc.perform(
