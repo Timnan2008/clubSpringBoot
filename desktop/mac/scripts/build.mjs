@@ -58,6 +58,8 @@ const cloudFrame = await build({
 });
 await copyFile("src/index.html", "dist/index.html");
 await copyFile("src/theme-boot.js", "dist/theme-boot.js");
+await copyFile("assets/brand/logo-dark.svg", "dist/logo-dark.svg");
+await copyFile("assets/brand/logo-light.svg", "dist/logo-light.svg");
 // An opaque sandbox opened over file:// cannot read sibling resources. Inline
 // the bundled entry so the host frame can keep its script-only sandbox.
 const cloudHtml = await readFile("src/threeui/cloud-field-frame.html", "utf8");

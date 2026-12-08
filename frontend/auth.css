@@ -471,6 +471,14 @@ body.auth-page {
   background: #100c19;
   border-right: 1px solid #302939;
 }
+.auth-brand-logo {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 68px;
+  height: 68px;
+  margin-bottom: 18px;
+}
 .auth-art {
   inset: 20% 0 0;
   height: 80%;

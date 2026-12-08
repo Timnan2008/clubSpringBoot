@@ -9,6 +9,9 @@ import {
   Bell,
   ArrowClockwise,
   Chalkboard,
+  DownloadSimple,
+  FileText,
+  X,
 } from "@phosphor-icons/react";
 import { Action, Panel, Empty, Modal } from "./components";
 import {
@@ -31,6 +34,11 @@ import {
   decryptMessage,
   setCryptoScope,
 } from "./lib/message-crypto";
+import {
+  attachmentKind,
+  decryptChatFile,
+  parseChatFiles,
+} from "./lib/chat-files";
 const cryptoRead = (route) =>
   route === "/keys/recovery" ? read("recovery") : read("key", { id: route.slice(6) });
 const cryptoWrite = (route, method, body) =>
@@ -611,6 +619,7 @@ function Conversation({ peer }) {
                       }}
                       keys={keys}
                       me={ui.data.user.id}
+                      peer={peer.id}
                     />
                     <small>
                       {dateText(m.createdAt)}
@@ -666,7 +675,107 @@ function Conversation({ peer }) {
     </section>
   );
 }
-function MessageContent({ message, keys, me }) {
+function MessageAttachment({ file, message, peer, me }) {
+  const [url, setUrl] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(""),
+    [open, setOpen] = useState(false);
+  const objectUrl = useRef("");
+  const kind = attachmentKind(file.type);
+
+  async function load() {
+    if (url || busy) return url;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await window.clubDesktop.readAttachment({
+        peer,
+        message: message.id,
+        file: file.id,
+      });
+      if (!result?.ok) throw Error(result?.message || "附件暂不可用");
+      const bytes = result.data?.bytes;
+      const blob = await decryptChatFile(bytes, file, message.sender, message.recipient);
+      const next = URL.createObjectURL(blob);
+      objectUrl.current = next;
+      setUrl(next);
+      return next;
+    } catch (e) {
+      setError(e.message || "附件加载失败");
+      return "";
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (["image", "audio", "video"].includes(kind)) load();
+    return () => {
+      if (objectUrl.current) {
+        URL.revokeObjectURL(objectUrl.current);
+        objectUrl.current = "";
+      }
+    };
+  }, [file.id]);
+
+  async function download() {
+    const href = await load();
+    if (!href) return;
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = file.name || "attachment";
+    link.click();
+  }
+
+  return (
+    <article className={`message-attachment attachment-${kind}`}>
+      {kind === "image" && url ? (
+        <button className="message-image-button" type="button" onClick={() => setOpen(true)}>
+          <img src={url} alt={file.name} />
+        </button>
+      ) : null}
+      {kind === "audio" && url ? <audio controls preload="metadata" src={url} /> : null}
+      {kind === "video" && url ? <video controls preload="metadata" src={url} /> : null}
+      {!url && (
+        <button className="message-attachment-load" type="button" onClick={load} disabled={busy}>
+          <FileText size={20} />
+          <span>{busy ? "正在读取附件…" : error || "点击查看附件"}</span>
+        </button>
+      )}
+      <div className="message-attachment-meta">
+        <span title={file.name}>{file.name}</span>
+        <button type="button" className="icon-button" onClick={download} disabled={busy} aria-label={`下载 ${file.name}`}>
+          <DownloadSimple size={17} />
+        </button>
+      </div>
+      {open && url && (
+        <Modal title={file.name} onClose={() => setOpen(false)}>
+          <div className="message-image-lightbox">
+            <img src={url} alt={file.name} />
+            <button className="icon-button" type="button" onClick={() => setOpen(false)} aria-label="关闭图片">
+              <X size={18} />
+            </button>
+          </div>
+        </Modal>
+      )}
+    </article>
+  );
+}
+
+function MessageFiles({ body, message, peer, me }) {
+  return (
+    <div className="message-files">
+      {body.text && <p>{body.text}</p>}
+      <div className="message-attachments">
+        {body.files.map((file) => (
+          <MessageAttachment key={file.id} file={file} message={message} peer={peer} me={me} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function MessageContent({ message, keys, me, peer }) {
   const [text, setText] = useState("正在读取…");
   useEffect(() => {
     let active = true;
@@ -680,11 +789,11 @@ function MessageContent({ message, keys, me }) {
   }, [message.text, keys, me]);
   if (message.recalled) return <p className="muted">消息已撤回</p>;
   const value = message.text?.startsWith("e2ee:v1:") ? text : message.text || "";
+  const rich = parseChatFiles(value);
+  if (rich) return <MessageFiles body={rich} message={message} peer={peer} me={me} />;
   return (
     <p>
-      {value.startsWith("chat-files:") || value.includes('"qpwfl-chat-files"')
-        ? "附件消息 · 桌面预览暂未开放"
-        : value}
+      {value}
     </p>
   );
 }

@@ -9,7 +9,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { Modal } from "./components";
-import { categories } from "./data";
+import { categories, imageURL } from "./data";
 import { clubVisualMotif, clubVisualTheme } from "./clubVisualTheme";
 import { ClubMotifIcon } from "./ClubOrnaments";
 
@@ -75,22 +75,46 @@ function ResultTitle({ title, query }) {
   );
 }
 
-function SearchResultIcon({ result, size }) {
-  if (result.type === "club") {
+function ClubLogo({ club, base, size, fallbackMotif }) {
+  const [failed, setFailed] = useState(false);
+  const source = imageURL(club?.clubItem, base);
+  if (!source || failed)
     return (
       <ClubMotifIcon
-        motif={clubVisualMotif(result.value, result.topic)}
+        motif={fallbackMotif}
         size={size}
         weight="duotone"
         aria-hidden="true"
       />
     );
+  return (
+    <img
+      className="search-club-logo"
+      src={source}
+      alt=""
+      width={size}
+      height={size}
+      loading="eager"
+      decoding="async"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+function SearchResultIcon({ result, size, base }) {
+  if (result.type === "club") {
+    return <ClubLogo
+      club={result.value}
+      base={base}
+      size={size}
+      fallbackMotif={clubVisualMotif(result.value, result.topic)}
+    />;
   }
   const Icon = resultIcons[result.type];
   return <Icon size={size} weight="duotone" aria-hidden="true" />;
 }
 
-function SearchPreview({ result }) {
+function SearchPreview({ result, base }) {
   const description =
     result.type === "club"
       ? result.value.sortDescription || result.value.clubNameEn
@@ -103,7 +127,7 @@ function SearchPreview({ result }) {
       <div className="search-preview-art" aria-hidden="true">
         <span className="search-art-orbit" />
         <span className="search-art-spark" />
-        <SearchResultIcon result={result} size={54} />
+        <SearchResultIcon result={result} size={54} base={base} />
       </div>
       <div className="search-preview-copy">
         <span className="search-preview-type">{result.detail}</span>
@@ -252,7 +276,7 @@ export default function SearchDialog({ data, onClose, onClub, onDetail }) {
                     onClick={() => openResult(result)}
                   >
                     <span className="search-result-icon">
-                      <SearchResultIcon result={result} size={18} />
+                      <SearchResultIcon result={result} size={18} base={data.info?.baseURL} />
                     </span>
                     <span className="search-result-copy">
                       <strong>
@@ -271,7 +295,7 @@ export default function SearchDialog({ data, onClose, onClub, onDetail }) {
             </p>
           )}
         </div>
-        {selected && <SearchPreview key={selected.key} result={selected} />}
+        {selected && <SearchPreview key={selected.key} result={selected} base={data.info?.baseURL} />}
       </div>
     </Modal>
   );

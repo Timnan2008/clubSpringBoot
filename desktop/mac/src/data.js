@@ -6,6 +6,39 @@ export const categories = {
   service: "服务类社团",
   study: "学术类社团",
 };
+
+const notificationTarget = (item) => {
+  switch (item?.type) {
+    case "join_approved":
+    case "join_declined":
+      return "mine";
+    case "join_request":
+      return "workspace";
+    case "message":
+      return "messages";
+    case "mention":
+    case "reply":
+      return "wall";
+    default:
+      if (item?.url?.includes("/page/my-clubs")) return "mine";
+      if (item?.url?.includes("/page/club/workspace")) return "workspace";
+      if (item?.url?.includes("/page/messages")) return "messages";
+      if (item?.url?.includes("/page/wall")) return "wall";
+      return "messages";
+  }
+};
+
+function pendingCounts(items) {
+  return items.reduce(
+    (counts, item) => {
+      if (!item?.unread) return counts;
+      const target = notificationTarget(item);
+      counts[target] = (counts[target] || 0) + 1;
+      return counts;
+    },
+    { mine: 0, workspace: 0, messages: 0, wall: 0, calendar: 0 },
+  );
+}
 export function calendarRange() {
   const now = new Date();
   const shanghai = new Intl.DateTimeFormat("sv-SE", {
@@ -29,6 +62,7 @@ export function useCampus() {
     inbox: [],
     notifications: [],
     unread: 0,
+    counts: { mine: 0, workspace: 0, messages: 0, wall: 0, calendar: 0 },
     user: null,
     connected: false,
     info: {},
@@ -54,6 +88,10 @@ export function useCampus() {
           bridge.read("notifications"),
         ]);
       if (id !== seq.current) return;
+      const notificationItems =
+        notifications?.ok && Array.isArray(notifications.data?.items)
+          ? notifications.data.items
+          : [];
       setState({
         loading: false,
         info,
@@ -63,8 +101,15 @@ export function useCampus() {
         mine: mine?.ok ? mine.data : [],
         events: events?.ok ? events.data.events : [],
         inbox: inbox?.ok ? inbox.data : [],
-        notifications: notifications?.ok ? notifications.data.items : [],
+        notifications: notificationItems,
         unread: notifications?.ok ? Number(notifications.data.unread || 0) : 0,
+        counts: notifications?.ok ? pendingCounts(notificationItems) : {
+          mine: 0,
+          workspace: 0,
+          messages: 0,
+          wall: 0,
+          calendar: 0,
+        },
         connected: clubs.ok,
         error: clubs.ok ? "" : clubs.message,
         privateError: me.ok
@@ -92,6 +137,7 @@ export function useCampus() {
         inbox: [],
         notifications: [],
         unread: 0,
+        counts: { mine: 0, workspace: 0, messages: 0, wall: 0, calendar: 0 },
         loading: true,
         privateError: "",
       }));
@@ -106,7 +152,23 @@ export function useCampus() {
       clearTimeout(timer);
     };
   }, [refresh]);
-  return { ...state, refresh };
+  const acknowledge = useCallback(
+    async (target) => {
+      if (!bridge || state.info.readOnly) return;
+      const pending = state.notifications.filter(
+        (item) => item?.unread && notificationTarget(item) === target,
+      );
+      if (!pending.length) return;
+      await Promise.all(
+        pending.map((item) =>
+          bridge.write("notificationRead", { body: { id: item.id, all: false } }),
+        ),
+      );
+      await refresh();
+    },
+    [refresh, state.info.readOnly, state.notifications],
+  );
+  return { ...state, refresh, acknowledge };
 }
 export function imageURL(path, base) {
   if (typeof path !== "string" || !path.trim()) return "";

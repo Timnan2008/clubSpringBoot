@@ -149,6 +149,15 @@
   background: color-mix(in srgb, var(--row-tone) 17%, var(--panel));
   color: color-mix(in srgb, var(--row-tone) 68%, var(--text));
 }
+
+.search-club-logo {
+  display: block;
+  width: 25px;
+  height: 25px;
+  object-fit: contain;
+  border-radius: 5px;
+  background: var(--panel);
+}
 .search-result[data-topic][aria-selected="true"] {
   background: linear-gradient(
     105deg,
@@ -233,7 +242,8 @@
     transform: translate(28px, -16px);
   }
 
-  .search-preview-art > svg {
+  .search-preview-art > svg,
+  .search-preview-art > .search-club-logo {
     box-sizing: content-box;
     width: 54px;
     height: 54px;
@@ -249,6 +259,13 @@
     box-shadow:
       0 12px 30px #12091b45,
       0 0 0 4px color-mix(in srgb, var(--preview-third) 22%, transparent);
+  }
+
+  .search-preview-art > .search-club-logo {
+    width: 86px;
+    height: 86px;
+    padding: 10px;
+    object-fit: contain;
   }
 
   .search-art-orbit {

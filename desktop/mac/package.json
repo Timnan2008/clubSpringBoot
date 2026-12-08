@@ -14,6 +14,9 @@
     "pack:mac": "npm run build && electron-builder --mac --dir",
     "dist:mac": "npm run build && electron-builder --mac dmg zip",
     "dist:mac:intel": "npm run build && electron-builder --mac dmg zip --x64",
+    "pack:win": "npm run build && electron-builder --win --dir",
+    "dist:win": "npm run build && electron-builder --win nsis",
+    "icons": "node scripts/generate-brand-icons.mjs",
     "test:unified": "node tests/unified-smoke.cjs",
     "test:interface": "node tests/interface-smoke.cjs",
     "test:layout": "node tests/layout-smoke.cjs",
@@ -59,6 +62,17 @@
       "icon": "assets/icon.icns",
       "darkModeSupport": true,
       "identity": null
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico"
     },
     "dmg": {
       "title": "青浦世外社团",

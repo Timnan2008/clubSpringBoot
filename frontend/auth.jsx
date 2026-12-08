@@ -353,6 +353,7 @@ function Auth() {
       >
         <section className="auth-intro">
           <BackButton className="auth-back" fallback="/" label />
+          <img className="auth-brand-logo" src="/brand/logo-dark.svg" alt="青浦世外社团管理" />
           <p className="auth-eyebrow">QPWFLHS CLUBS</p>
           <h1>
             {t("你的热爱，", "Your people.")}

@@ -170,8 +170,12 @@ button:active:not(:disabled) {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 7px;
+  border-radius: 999px;
   margin-left: auto;
+  padding: 0 6px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .sidebar-bottom {
   margin-top: auto;
