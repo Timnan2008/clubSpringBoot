@@ -6,8 +6,8 @@
     <link rel="icon" href="/other%20photo/WFL-logo.png" />
     <link rel="stylesheet" href="/javascript/darkveil/home.css?v=20260912-25" />
     <script defer src="/javascript/darkveil/home.js?v=20260912-25"></script>
-    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261207-1" />
-    <script defer src="/javascript/club-exhibition.js?v=20261206-5"></script>
+    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261208-1" />
+    <script defer src="/javascript/club-exhibition.js?v=20261208-1"></script>
     <title>优秀社长评选 · 青浦世外社团</title>
   </head>
   <body>
@@ -17,12 +17,20 @@
     <main id="exhibition" th:data-token="${token}">
       <nav class="exhibition-nav" aria-label="网站导航">
         <a class="brand" href="/">
-          <span class="brand-mark"><img src="/other%20photo/WFL-logo.png" alt="" width="24" height="30" /></span>
+          <span class="brand-mark"
+            ><img src="/other%20photo/WFL-logo.png" alt="" width="24" height="30"
+          /></span>
           <span>社团官网</span>
         </a>
-        <a class="nav-action" th:if="${!loggedIn}" href="/page/user/login?next=%2Fpage%2Fclub-exhibition"
-          >登录校园账号</a>
-        <a class="nav-action" th:if="${!manageable.isEmpty()}" href="/page/club/workspace">社团工作台</a>
+        <a
+          class="nav-action"
+          th:if="${!loggedIn}"
+          href="/page/user/login?next=%2Fpage%2Fclub-exhibition"
+          >登录校园账号</a
+        >
+        <a class="nav-action" th:if="${!manageable.isEmpty()}" href="/page/club/workspace"
+          >社团工作台</a
+        >
       </nav>
 
       <header>
@@ -50,24 +58,46 @@
           enctype="multipart/form-data"
           data-upload
           data-action
+          novalidate
         >
-          <label
-            >社团
-            <select name="club" required>
-              <option value="" selected disabled>请选择社团</option>
-              <option
-                th:each="club : ${choices}"
-                th:value="${club.id}"
-                th:text="${club.clubName}"
-              ></option>
-            </select>
-          </label>
-          <label class="upload-field">
-            <strong>选择作品文件</strong>
-            <input name="file" type="file" required />
-            <small>支持任意文件格式，可下载查看原文件。</small>
-          </label>
-          <button type="submit">提交作品</button>
+          <fieldset class="upload-fields">
+            <label
+              >社团
+              <select name="club" required>
+                <option value="" selected disabled>请选择社团</option>
+                <option
+                  th:each="club : ${choices}"
+                  th:value="${club.id}"
+                  th:text="${club.clubName}"
+                ></option>
+              </select>
+            </label>
+            <label class="upload-field">
+              <strong>选择作品文件</strong>
+              <input name="file" type="file" required />
+              <small>支持任意文件格式，可下载查看原文件。</small>
+            </label>
+          </fieldset>
+          <div class="upload-progress" data-upload-progress hidden>
+            <div
+              class="upload-progress__bar"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              data-upload-bar
+            >
+              <span data-upload-fill></span>
+            </div>
+            <p class="upload-progress__meta">
+              <span data-upload-name>尚未选择文件</span>
+              <span data-upload-percent>0%</span>
+            </p>
+          </div>
+          <div class="upload-actions">
+            <button type="submit" data-upload-submit>提交作品</button>
+            <button type="button" class="upload-retry" data-upload-retry hidden>重试上传</button>
+          </div>
         </form>
       </section>
 
@@ -77,11 +107,15 @@
         aria-labelledby="submitted-title"
       >
         <h2 id="submitted-title">投稿记录</h2>
-        <ul>
+        <ul class="submission-list">
           <li th:each="entry : ${ownEntries}">
             <strong th:text="${entry.clubName()}"></strong>
             <a th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}">查看作品</a>
-            <span th:text="${entry.approved() ? ' · 审核通过' : ' · 待审核'}"></span>
+            <span
+              class="state-chip"
+              th:classappend="${entry.approved()} ? 'is-approved' : 'is-pending'"
+              th:text="${entry.approved() ? '审核通过' : '待审核'}"
+            ></span>
           </li>
         </ul>
       </section>

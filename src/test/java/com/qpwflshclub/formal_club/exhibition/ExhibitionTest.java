@@ -129,6 +129,9 @@ class ExhibitionTest {
                 .content(new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'})
         )
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.ok").value("true"))
+            .andExpect(jsonPath("$.status").value("PENDING"))
+            .andExpect(jsonPath("$.file").value("demo.mp4"))
             .andExpect(jsonPath("$.message").value("作品已提交，等待审核"));
         var submission = store.read().entries().get(2);
         assertEquals(SchoolAccounts.key(student.getEmail()), submission.submitter());
@@ -218,6 +221,61 @@ class ExhibitionTest {
         );
         assertEquals(first, store.read().entries().get(2));
         assertEquals(first, store.submit(second, Instant.now(), true));
+    }
+
+    @Test
+    void submissionRepliesWithExplicitSuccessAndFailure() throws Exception {
+        var store = store();
+        var student = new User();
+        student.setEmail("student@example.test");
+        var users = mock(IUserService.class);
+        when(users.findByEmail(student.getEmail())).thenReturn(student);
+        var accounts = new SchoolAccounts(users, null, null, null, null);
+        var workspace = spy(new WorkspaceAccess(users, null));
+        doReturn(List.of()).when(workspace).clubs(student);
+
+        var club = new Club();
+        club.setId(3);
+        club.setClubName("社团三");
+        var clubs = mock(ClubRepository.class);
+        when(clubs.findAll()).thenReturn(List.of(club));
+        when(clubs.findById(3)).thenReturn(Optional.of(club));
+        when(clubs.findById(999)).thenReturn(Optional.empty());
+
+        var mvc = MockMvcBuilders.standaloneSetup(
+            new ExhibitionController(store, accounts, workspace, clubs)
+        ).build();
+        var session = session(student.getEmail());
+        var body = new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'};
+
+        mvc.perform(
+            post("/api/club-exhibition/submission")
+                .session(session)
+                .header("X-Workspace-Token", "test")
+                .header("X-Exhibition-Filename", "clip.mp4")
+                .contentType("application/octet-stream")
+                .param("club", "3")
+                .content(body)
+        )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.ok").value("true"))
+            .andExpect(jsonPath("$.status").value("PENDING"))
+            .andExpect(jsonPath("$.file").value("clip.mp4"));
+
+        mvc.perform(
+            post("/api/club-exhibition/submission")
+                .session(session)
+                .header("X-Workspace-Token", "test")
+                .header("X-Exhibition-Filename", "clip.mp4")
+                .contentType("application/octet-stream")
+                .param("club", "999")
+                .content(body)
+        )
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.ok").value("false"))
+            .andExpect(jsonPath("$.message").value("请选择有效社团"));
+
+        assertEquals(1, store.read().entries().size());
     }
 
     private ExhibitionStore store() {

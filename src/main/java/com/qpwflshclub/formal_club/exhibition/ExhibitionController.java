@@ -205,7 +205,18 @@ public class ExhibitionController {
             removeTemporary(input);
             if (!saved && output != null) removeTemporary(output);
         }
-        return Map.of("message", "作品已提交，等待审核");
+        return Map.of(
+            "ok",
+            "true",
+            "status",
+            "PENDING",
+            "message",
+            "作品已提交，等待审核",
+            "file",
+            name,
+            "club",
+            String.valueOf(club)
+        );
     }
 
     private static String cleanFilename(String filename) {
@@ -227,7 +238,7 @@ public class ExhibitionController {
     ) throws IOException {
         requireAdmin(request);
         store.review(club, video, approve);
-        return Map.of("message", approve ? "已审核通过" : "已撤回通过");
+        return Map.of("ok", "true", "message", approve ? "已审核通过" : "已撤回通过");
     }
 
     @PostMapping(API + "/phase")
@@ -236,7 +247,7 @@ public class ExhibitionController {
         throws IOException {
         requireAdmin(request);
         store.advance(next);
-        return Map.of("message", "评选阶段已更新");
+        return Map.of("ok", "true", "message", "评选阶段已更新");
     }
 
     @PostMapping(API + "/vote")
@@ -247,7 +258,7 @@ public class ExhibitionController {
         workspace.mutation(request);
         if (!student(user)) throw SchoolAccounts.error(403, "请使用学生账号投票");
         store.vote(SchoolAccounts.key(user.getEmail()), club);
-        return Map.of("message", "投票成功");
+        return Map.of("ok", "true", "message", "投票成功");
     }
 
     @GetMapping({ PAGE + "/video/{id}", PAGE + "/file/{id}" })
@@ -344,7 +355,16 @@ public class ExhibitionController {
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> error(ResponseStatusException e) {
         return ResponseEntity.status(e.getStatusCode()).body(
-            Map.of("message", Objects.toString(e.getReason(), "请求失败"))
+            Map.of("ok", "false", "message", Objects.toString(e.getReason(), "请求失败"))
+        );
+    }
+
+    /** 上传中途断流、磁盘写失败等运行期异常，也要明确回一个失败结果给前端。 */
+    @ExceptionHandler(IOException.class)
+    public ResponseEntity<Map<String, String>> ioError(IOException e) {
+        LoggerFactory.getLogger(ExhibitionController.class).warn("Exhibition submission failed", e);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
+            Map.of("ok", "false", "message", "作品保存失败，请重试")
         );
     }
 }

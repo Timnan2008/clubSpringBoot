@@ -245,6 +245,22 @@
   font-size: 23px;
   color: #81708d;
 }
+/* 目录搜索的范围说明：这里只出社团 */
+.catalog-search-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  margin: 10px 0 0;
+  max-width: 640px;
+  font-size: 12.5px;
+  color: #8b7f95;
+}
+.catalog-search-scope a {
+  color: #7b5a94;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 .catalog-filters {
   display: flex;
   align-items: center;

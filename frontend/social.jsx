@@ -599,7 +599,13 @@ function WallSearchPeople() {
         </h2>
         <a href="/page/wall">{tx("清除搜索", "Clear search")}</a>
       </header>
-      <h3>{tx("用户", "People")}</h3>
+      <p className="wall-search-scope">
+        {tx(
+          "范围：校园墙 · 帖子与同学（不含社团目录）",
+          "Scope: campus wall · posts and people (not the club directory)",
+        )}
+      </p>
+      <h3>{tx("同学", "People")}</h3>
       <ErrorMessage>{error}</ErrorMessage>
       {people === null && !error ? (
         <p>{tx("正在搜索…", "Searching…")}</p>
@@ -628,8 +634,8 @@ function Discover() {
       <form className="social-discover-search" onSubmit={search}>
         <Icon name="search" />
         <input
-          aria-label={tx("搜索用户或帖子", "Search people or posts")}
-          placeholder={tx("搜索用户或帖子", "Search people or posts")}
+          aria-label={tx("在校园墙搜索帖子或同学", "Search wall posts or people")}
+          placeholder={tx("在校园墙搜索帖子或同学", "Search wall posts or people")}
           value={query}
           maxLength={80}
           onChange={(e) => setQuery(e.target.value)}
@@ -637,7 +643,7 @@ function Discover() {
         <button
           type="submit"
           disabled={!query.trim()}
-          aria-label={tx("搜索用户或帖子", "Search people or posts")}
+          aria-label={tx("在校园墙搜索帖子或同学", "Search wall posts or people")}
         >
           <Icon name="arrow" />
         </button>
