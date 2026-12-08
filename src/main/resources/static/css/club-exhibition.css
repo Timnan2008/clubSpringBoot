@@ -78,9 +78,6 @@ button:disabled { opacity: .65; cursor: wait; }
 ul { padding-left: 1.25rem; }
 li + li { margin-top: .85rem; }
 .review { margin-top: .35rem; }
-.gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
-.gallery .panel { margin: 0; }
-video { width: 100%; aspect-ratio: 16 / 9; background: #10121a; border-radius: .5rem; }
 
 .exhibition-nav {
   display: flex;
@@ -155,8 +152,6 @@ header p { color: #f1def8; }
   color: var(--ink);
   cursor: pointer;
 }
-.work-image img { display: block; width: 100%; max-height: 28rem; object-fit: contain; }
-.download { display: inline-block; margin: .5rem 0; }
 
 /* 投稿：进度、状态与重试 */
 .upload-fields { display: grid; gap: .9rem; width: 100%; margin: 0; padding: 0; border: 0; }

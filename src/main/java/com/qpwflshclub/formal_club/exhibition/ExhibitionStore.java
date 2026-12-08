@@ -3,8 +3,10 @@ package com.qpwflshclub.formal_club.exhibition;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.file.*;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -71,24 +73,52 @@ public class ExhibitionStore {
         }
     }
 
-    public record State(Phase phase, Map<Integer, Entry> entries, Map<String, Integer> votes) {
-        Phase effectivePhase(Instant now, Instant deadline) {
-            return phase == Phase.SUBMISSION && !now.isBefore(deadline) ? Phase.REVIEW : phase;
-        }
-    }
+    // Keep the legacy phase field so existing submission state can still be read.
+    public record State(Phase phase, Map<Integer, Entry> entries, Map<String, Integer> votes) {}
 
     private final ObjectMapper mapper;
     private final Path root;
+    private final Clock clock;
     final Instant deadline;
+    final Instant votingStart;
+    final Instant votingEnd;
 
+    @Autowired
     public ExhibitionStore(
         ObjectMapper mapper,
         @Value("${club.exhibition-dir:./data/club-exhibition-2026}") String root,
-        @Value("${club.exhibition-deadline:2026-12-13T16:00:00Z}") String deadline
+        @Value("${club.exhibition-deadline:2026-12-21T16:00:00Z}") String deadline,
+        @Value("${club.exhibition-voting-start:2026-12-21T16:00:00Z}") String votingStart,
+        @Value("${club.exhibition-voting-end:2026-12-28T16:00:00Z}") String votingEnd
     ) {
+        this(mapper, root, Instant.parse(deadline), Instant.parse(votingStart),
+            Instant.parse(votingEnd), Clock.systemUTC());
+    }
+
+    ExhibitionStore(
+        ObjectMapper mapper, String root, Instant deadline, Instant votingStart,
+        Instant votingEnd, Clock clock
+    ) {
+        if (deadline.isAfter(votingStart) || !votingStart.isBefore(votingEnd)) {
+            throw new IllegalArgumentException("Invalid exhibition schedule");
+        }
         this.mapper = mapper;
         this.root = Path.of(root).toAbsolutePath().normalize();
-        this.deadline = Instant.parse(deadline);
+        this.deadline = deadline;
+        this.votingStart = votingStart;
+        this.votingEnd = votingEnd;
+        this.clock = clock;
+    }
+
+    Instant now() {
+        return clock.instant();
+    }
+
+    Phase phaseAt(Instant time) {
+        if (time.isBefore(deadline)) return Phase.SUBMISSION;
+        if (time.isBefore(votingStart)) return Phase.REVIEW;
+        if (time.isBefore(votingEnd)) return Phase.VOTING;
+        return Phase.RESULTS;
     }
 
     public synchronized State read() throws IOException {
@@ -114,7 +144,7 @@ public class ExhibitionStore {
     synchronized Entry submit(Entry entry, Instant receivedAt, boolean canManageClub)
         throws IOException {
         State state = read();
-        if (state.phase() != Phase.SUBMISSION || !receivedAt.isBefore(deadline)) {
+        if (!receivedAt.isBefore(deadline) || phaseAt(now()) != Phase.SUBMISSION) {
             throw conflict("作品提交已截止");
         }
         Entry previous = state.entries().get(entry.club());
@@ -132,7 +162,9 @@ public class ExhibitionStore {
 
     synchronized void review(int club, String video, boolean approve) throws IOException {
         State state = read();
-        requireReviewPhase(state);
+        if (!now().isBefore(votingStart)) {
+            throw conflict("点赞开始后已锁定作品");
+        }
         Entry entry = state.entries().get(club);
         if (entry == null || !entry.video().equals(video)) {
             throw conflict("该作品有更新，请刷新页面后重新审核");
@@ -141,40 +173,17 @@ public class ExhibitionStore {
         save(state);
     }
 
-    synchronized void advance(Phase next) throws IOException {
-        State state = read();
-        Phase current = state.effectivePhase(Instant.now(), deadline);
-        if (next == current) return;
-        if (current == Phase.REVIEW && next == Phase.VOTING) {
-            if (state.entries().values().stream().noneMatch(Entry::approved)) {
-                throw conflict("至少需要审核通过一份作品");
-            }
-        } else if (
-            !(current == Phase.SUBMISSION && next == Phase.REVIEW) &&
-            !(current == Phase.VOTING && next == Phase.RESULTS)
-        ) {
-            throw conflict("当前阶段不能执行此操作");
-        }
-        save(new State(next, state.entries(), state.votes()));
-    }
-
     synchronized void vote(String account, int club) throws IOException {
         State state = read();
         Entry entry = state.entries().get(club);
-        if (state.phase() != Phase.VOTING) throw conflict("当前未开放投票");
-        if (entry == null || !entry.approved()) throw conflict("该作品未开放投票");
+        if (phaseAt(now()) != Phase.VOTING) throw conflict("当前未开放点赞");
+        if (entry == null || !entry.approved()) throw conflict("该作品未开放点赞");
         Integer previous = state.votes().putIfAbsent(account, club);
         if (previous != null) {
             if (previous == club) return;
-            throw conflict("你的账号已投过票");
+            throw conflict("你的账号已为一份作品点赞");
         }
         save(state);
-    }
-
-    private void requireReviewPhase(State state) {
-        if (state.phase() == Phase.VOTING || state.phase() == Phase.RESULTS) {
-            throw conflict("投票开始后已锁定作品");
-        }
     }
 
     private void save(State state) throws IOException {

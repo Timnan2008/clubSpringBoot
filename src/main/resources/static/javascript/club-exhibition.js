@@ -27,40 +27,58 @@ function describeError(response, fallback) {
   const message = response?.message || response?.error;
   if (message) return String(message);
   if (response?.status === 401) return "登录已过期，请重新登录后再提交。";
-  if (response?.status === 409) return "作品提交已截止。";
   return fallback;
 }
 
-/* ---------- 普通操作（投票 / 审核 / 阶段切换） ---------- */
-for (const form of exhibition.querySelectorAll("form[data-action]:not([data-upload])")) {
-  const status = statusNode(form);
-  let sending = false;
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (sending) return;
-    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) return;
-    const button = form.querySelector("button[type=submit]");
-    sending = true;
-    if (button) button.disabled = true;
-    status.textContent = "正在提交…";
-    try {
-      const response = await fetch(form.action, {
-        method: "POST",
-        headers: { "X-Workspace-Token": token },
-        body: new FormData(form),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok || String(data.ok) === "false") {
-        throw new Error(describeError(data, "操作失败，请稍后重试。"));
+function bindActions(root) {
+  for (const form of root.querySelectorAll("form[data-action]:not([data-upload])")) {
+    const status = statusNode(form);
+    let sending = false;
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (sending) return;
+      if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) return;
+      const button = form.querySelector("button[type=submit]");
+      sending = true;
+      if (button) button.disabled = true;
+      status.textContent = "正在提交…";
+      try {
+        const response = await fetch(form.action, {
+          method: "POST",
+          headers: { "X-Workspace-Token": root.dataset.token || "" },
+          body: new FormData(form),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || String(data.ok) === "false") {
+          throw new Error(describeError({ ...data, status: response.status }, "操作失败，请稍后重试。"));
+        }
+        status.textContent = data.message || "操作成功";
+        window.location.reload();
+      } catch (error) {
+        status.textContent = error.message || "操作失败，请稍后重试。";
+        if (button) button.disabled = false;
+        sending = false;
       }
-      status.textContent = data.message || "操作成功";
-      window.location.reload();
-    } catch (error) {
-      status.textContent = error.message || "操作失败，请稍后重试。";
-      if (button) button.disabled = false;
-      sending = false;
-    }
-  });
+    });
+  }
+}
+
+if (exhibition) bindActions(exhibition);
+
+const home = document.querySelector("[data-exhibition-home]");
+if (home) {
+  fetch("/page/club-exhibition/home", { cache: "no-store" })
+    .then((response) => {
+      if (!response.ok) throw new Error("Unable to load exhibition");
+      return response.text();
+    })
+    .then((markup) => {
+      if (!markup.trim()) return;
+      home.innerHTML = markup;
+      bindActions(home.querySelector(".exhibition-gallery"));
+      home.hidden = false;
+    })
+    .catch((error) => console.warn("Unable to load exhibition gallery", error));
 }
 
 /* ---------- 投稿上传 ---------- */

@@ -1,5 +1,7 @@
 package com.qpwflshclub.formal_club.exhibition;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -12,11 +14,13 @@ import com.qpwflshclub.formal_club.User.pojo.Admin;
 import com.qpwflshclub.formal_club.User.pojo.User;
 import com.qpwflshclub.formal_club.User.service.IUserService;
 import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Entry;
-import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Phase;
 import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
 import com.qpwflshclub.formal_club.workspace.service.WorkspaceAccess;
 import java.nio.file.*;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.Test;
@@ -30,6 +34,11 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 class ExhibitionTest {
 
+    private static final Instant DEADLINE = Instant.parse("2026-12-21T16:00:00Z");
+    private static final Instant VOTING_START = DEADLINE;
+    private static final Instant VOTING_END = Instant.parse("2026-12-28T16:00:00Z");
+    private Instant time = DEADLINE.minusSeconds(1);
+
     @TempDir
     Path directory;
 
@@ -39,15 +48,19 @@ class ExhibitionTest {
         var first = entry(1);
         var replacement = entry(1);
         var second = entry(2);
-        store.submit(first, Instant.now(), true);
-        store.submit(second, Instant.now(), true);
-        store.submit(replacement, Instant.now(), true);
+        store.submit(first, time, true);
+        store.submit(second, time, true);
+        store.submit(replacement, time, true);
         assertThrows(ResponseStatusException.class, () -> store.review(1, first.video(), true));
         store.review(1, replacement.video(), true);
         store.review(2, second.video(), true);
-        store.advance(Phase.REVIEW);
-        store.advance(Phase.VOTING);
-        assertThrows(ResponseStatusException.class, () -> store.submit(first, Instant.now(), true));
+        time = VOTING_START;
+        assertThrows(ResponseStatusException.class, () ->
+            store.submit(first, DEADLINE.minusSeconds(1), true)
+        );
+        assertThrows(ResponseStatusException.class, () ->
+            store.review(1, replacement.video(), false)
+        );
         try (var pool = Executors.newFixedThreadPool(2)) {
             var one = pool.submit(() -> cast(store, 1));
             var two = pool.submit(() -> cast(store, 2));
@@ -57,7 +70,7 @@ class ExhibitionTest {
         var winner = reopened.read().votes().get("account");
         reopened.vote("account", winner);
         assertEquals(1, reopened.read().votes().size());
-        reopened.advance(Phase.RESULTS);
+        time = VOTING_END;
         assertThrows(ResponseStatusException.class, () -> reopened.vote("another", winner));
     }
 
@@ -65,7 +78,7 @@ class ExhibitionTest {
     void pageRendersAllStagesAndUnapprovedMediaStaysPrivate() throws Exception {
         var store = store();
         var entry = entry(1);
-        store.submit(entry, Instant.now(), true);
+        store.submit(entry, time, true);
         Files.writeString(store.video(entry.video()), "video");
 
         var admin = new Admin();
@@ -109,16 +122,21 @@ class ExhibitionTest {
         var studentSession = session(student.getEmail());
         var page = "/page/club-exhibition";
         var video = page + "/video/" + entry.video();
+        var home = page + "/home";
 
         mvc.perform(get(page))
             .andExpect(status().isOk())
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("作品征集中")));
+            .andExpect(content().string(containsString("12 月 21 日当天仍可提交")))
+            .andExpect(content().string(containsString("12 月 22 日至12 月 28 日")));
         mvc.perform(get(page).session(adminSession))
             .andExpect(status().isOk())
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("审核通过")));
+            .andExpect(content().string(containsString("审核通过")))
+            .andExpect(content().string(not(containsString("结束作品提交"))));
+        mvc.perform(post("/api/club-exhibition/phase").session(adminSession)
+            .param("next", "REVIEW")).andExpect(status().isNotFound());
         mvc.perform(get(page).session(studentSession))
             .andExpect(status().isOk())
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("社团二")));
+            .andExpect(content().string(containsString("社团二")));
         mvc.perform(
             post("/api/club-exhibition/submission")
                 .session(studentSession)
@@ -138,7 +156,7 @@ class ExhibitionTest {
         assertFalse(submission.approved());
         mvc.perform(get(page).session(studentSession))
             .andExpect(status().isOk())
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("待审核")));
+            .andExpect(content().string(containsString("待审核")));
         mvc.perform(get(video)).andExpect(status().isNotFound());
         mvc.perform(get(video).session(adminSession)).andExpect(status().isOk());
         mvc.perform(
@@ -151,15 +169,25 @@ class ExhibitionTest {
         ).andExpect(status().isForbidden());
 
         store.review(1, entry.video(), true);
-        store.advance(Phase.REVIEW);
-        mvc.perform(get(page))
+        mvc.perform(get(home).session(studentSession))
             .andExpect(status().isOk())
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("作品审核中")));
-        store.advance(Phase.VOTING);
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(content().string(not(containsString("exhibition-gallery"))));
+        mvc.perform(get(video)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/club-exhibition/vote")
+            .session(studentSession).header("X-Workspace-Token", "test").param("club", "1"))
+            .andExpect(status().isConflict());
+        time = VOTING_START;
+        mvc.perform(get(home))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("登录校园账号后点赞")))
+            .andExpect(content().string(containsString(entry.video())))
+            .andExpect(content().string(not(containsString(submission.video()))));
+        mvc.perform(get(page + "/file/" + submission.video())).andExpect(status().isNotFound());
         mvc.perform(get(video).header("Range", "bytes=0-1")).andExpect(status().isPartialContent());
-        mvc.perform(get(page).session(studentSession))
+        mvc.perform(get(home).session(studentSession))
             .andExpect(status().isOk())
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("投给这个作品")));
+            .andExpect(content().string(containsString(">点赞</button>")));
         mvc.perform(
             post("/api/club-exhibition/vote").session(studentSession).param("club", "1")
         ).andExpect(status().isForbidden());
@@ -169,13 +197,19 @@ class ExhibitionTest {
                 .header("X-Workspace-Token", "test")
                 .param("club", "1")
         ).andExpect(status().isOk());
-        mvc.perform(get(page).session(studentSession))
+        time = VOTING_END.minusSeconds(1);
+        mvc.perform(get(home).session(studentSession))
             .andExpect(status().isOk())
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("你的票已提交")));
-        store.advance(Phase.RESULTS);
-        mvc.perform(get(page))
+            .andExpect(content().string(containsString("你已点赞")))
+            .andExpect(content().string(not(containsString("1 个赞"))));
+        time = VOTING_END;
+        mvc.perform(get(home))
             .andExpect(status().isOk())
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("1 票")));
+            .andExpect(content().string(containsString("1 个赞")))
+            .andExpect(content().string(not(containsString("/vote"))));
+        mvc.perform(post("/api/club-exhibition/vote")
+            .session(studentSession).header("X-Workspace-Token", "test").param("club", "1"))
+            .andExpect(status().isConflict());
     }
 
     @Test
@@ -215,12 +249,12 @@ class ExhibitionTest {
             "second",
             "second.mp4"
         );
-        assertNull(store.submit(first, Instant.now(), false));
+        assertNull(store.submit(first, time, false));
         assertThrows(ResponseStatusException.class, () ->
-            store.submit(second, Instant.now(), false)
+            store.submit(second, time, false)
         );
         assertEquals(first, store.read().entries().get(2));
-        assertEquals(first, store.submit(second, Instant.now(), true));
+        assertEquals(first, store.submit(second, time, true));
     }
 
     @Test
@@ -282,7 +316,14 @@ class ExhibitionTest {
         return new ExhibitionStore(
             new ObjectMapper(),
             directory.toString(),
-            "2999-01-01T00:00:00Z"
+            DEADLINE,
+            VOTING_START,
+            VOTING_END,
+            new Clock() {
+                @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+                @Override public Clock withZone(ZoneId zone) { return Clock.fixed(time, zone); }
+                @Override public Instant instant() { return time; }
+            }
         );
     }
 
