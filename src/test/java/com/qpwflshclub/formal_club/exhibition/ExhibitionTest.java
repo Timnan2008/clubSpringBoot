@@ -127,7 +127,11 @@ class ExhibitionTest {
         mvc.perform(get(page))
             .andExpect(status().isOk())
             .andExpect(content().string(containsString("12 月 21 日当天仍可提交")))
-            .andExpect(content().string(containsString("12 月 22 日至12 月 28 日")));
+            .andExpect(content().string(containsString("12 月 22 日至12 月 28 日")))
+            .andExpect(content().string(containsString("WFL-crest.svg")))
+            .andExpect(content().string(containsString("登录或注册")))
+            .andExpect(content().string(containsString("next=%2Fpage%2Fclub-exhibition")))
+            .andExpect(content().string(not(containsString("data-upload"))));
         mvc.perform(get(page).session(adminSession))
             .andExpect(status().isOk())
             .andExpect(content().string(containsString("审核通过")))
@@ -136,7 +140,8 @@ class ExhibitionTest {
             .param("next", "REVIEW")).andExpect(status().isNotFound());
         mvc.perform(get(page).session(studentSession))
             .andExpect(status().isOk())
-            .andExpect(content().string(containsString("社团二")));
+            .andExpect(content().string(containsString("社团二")))
+            .andExpect(content().string(not(containsString("submission-access-title"))));
         mvc.perform(
             post("/api/club-exhibition/submission")
                 .session(studentSession)

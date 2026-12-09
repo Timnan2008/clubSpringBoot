@@ -8,7 +8,7 @@
     <link rel="icon" type="image/svg+xml" href="/brand/logo-dark.svg" media="(prefers-color-scheme: dark)" />
     <link rel="stylesheet" href="/javascript/darkveil/home.css?v=20260912-25" />
     <script defer src="/javascript/darkveil/home.js?v=20260912-25"></script>
-    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261208-2" />
+    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261209-1" />
     <link rel="stylesheet" href="/css/exhibition-gallery.css?v=20261208-2" />
     <script type="module" src="/javascript/club-exhibition.js?v=20261208-2"></script>
     <title>优秀社长评选 · 青浦世外社团</title>
@@ -20,14 +20,12 @@
     <main id="exhibition" th:data-token="${token}">
       <nav class="exhibition-nav" aria-label="网站导航">
         <a class="brand" href="/">
-          <span class="brand-mark"
-            ><img src="/other%20photo/WFL-logo.png" alt="" width="24" height="30"
-          /></span>
+          <img class="brand-mark" src="/other%20photo/WFL-crest.svg" alt="" width="26" height="33" />
           <span>社团官网</span>
         </a>
         <a
           class="nav-action"
-          th:if="${!loggedIn}"
+          th:if="${!loggedIn && phase != 'SUBMISSION'}"
           href="/page/user/login?next=%2Fpage%2Fclub-exhibition"
           >登录校园账号</a
         >
@@ -51,6 +49,18 @@
           th:text="'作品统一公开及点赞时间 · ' + ${votingStart} + '至' + ${votingLastDay} + '（北京时间）'"
         ></p>
       </header>
+
+      <section
+        class="panel submission-access"
+        th:if="${phase == 'SUBMISSION' && !loggedIn}"
+        aria-labelledby="submission-access-title"
+      >
+        <h2 id="submission-access-title">提交社团展示作品</h2>
+        <p>登录后可提交作品。没有账号的同学，按页面提示注册即可。</p>
+        <a class="submission-login" href="/page/user/login?next=%2Fpage%2Fclub-exhibition"
+          >登录或注册</a
+        >
+      </section>
 
       <section
         class="panel"

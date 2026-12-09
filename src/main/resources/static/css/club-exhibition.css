@@ -104,16 +104,24 @@ li + li { margin-top: .85rem; }
   font-weight: 650;
 }
 .brand-mark {
-  display: grid;
-  flex: 0 0 2rem;
-  place-items: center;
-  width: 2rem;
-  height: 2rem;
-  overflow: hidden;
-  border-radius: .375rem;
-  background: #fff;
+  display: block;
+  flex: 0 0 auto;
+  width: 1.625rem;
+  height: 2.0625rem;
+  object-fit: contain;
 }
-.brand-mark img { display: block; object-fit: contain; }
+.submission-access p { margin: 0 0 1rem; }
+.submission-login {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: .6rem 1rem;
+  border-radius: .5rem;
+  background: var(--button);
+  color: var(--on-button);
+  text-decoration: none;
+}
+.submission-login:hover { background: var(--accent); }
 .nav-action {
   margin-inline-start: auto;
   padding: .375rem .625rem;
