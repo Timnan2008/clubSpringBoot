@@ -12,6 +12,7 @@ import com.qpwflshclub.formal_club.Clubs.pojo.Club;
 import com.qpwflshclub.formal_club.Clubs.repository.ClubRepository;
 import com.qpwflshclub.formal_club.User.pojo.Admin;
 import com.qpwflshclub.formal_club.User.pojo.User;
+import com.qpwflshclub.formal_club.User.pojo.Teacher;
 import com.qpwflshclub.formal_club.User.service.IUserService;
 import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Entry;
 import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
@@ -85,9 +86,12 @@ class ExhibitionTest {
         admin.setEmail("admin@example.test");
         var student = new User();
         student.setEmail("student@example.test");
+        var teacher = new Teacher();
+        teacher.setEmail("teacher@example.test");
         var users = mock(IUserService.class);
         when(users.findByEmail(admin.getEmail())).thenReturn(admin);
         when(users.findByEmail(student.getEmail())).thenReturn(student);
+        when(users.findByEmail(teacher.getEmail())).thenReturn(teacher);
         var accounts = new SchoolAccounts(users, null, null, null, null);
         var workspace = spy(new WorkspaceAccess(users, null));
         var club = new Club();
@@ -95,6 +99,7 @@ class ExhibitionTest {
         club.setClubName("社团一");
         doReturn(List.of(club)).when(workspace).clubs(admin);
         doReturn(List.of()).when(workspace).clubs(student);
+        doReturn(List.of()).when(workspace).clubs(teacher);
 
         var templates = new ClassLoaderTemplateResolver();
         templates.setPrefix("templates/");
@@ -119,6 +124,7 @@ class ExhibitionTest {
             .build();
 
         var adminSession = session(admin.getEmail());
+        var teacherSession = session(teacher.getEmail());
         var studentSession = session(student.getEmail());
         var page = "/page/club-exhibition";
         var video = page + "/video/" + entry.video();
@@ -159,9 +165,22 @@ class ExhibitionTest {
         var submission = store.read().entries().get(2);
         assertEquals(SchoolAccounts.key(student.getEmail()), submission.submitter());
         assertFalse(submission.approved());
+        String submittedFile = page + "/file/" + submission.video();
+        mvc.perform(get(submittedFile).session(studentSession)).andExpect(status().isNotFound());
+        mvc.perform(get(submittedFile).session(teacherSession)).andExpect(status().isOk());
+        mvc.perform(get(page).session(teacherSession))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("作品预览")))
+            .andExpect(content().string(containsString(submittedFile)))
+            .andExpect(content().string(not(containsString("/api/club-exhibition/review"))));
+        mvc.perform(post("/api/club-exhibition/review")
+            .session(teacherSession).header("X-Workspace-Token", "test")
+            .param("club", "2").param("video", submission.video()).param("approve", "true"))
+            .andExpect(status().isForbidden());
         mvc.perform(get(page).session(studentSession))
             .andExpect(status().isOk())
-            .andExpect(content().string(containsString("待审核")));
+            .andExpect(content().string(containsString("待审核")))
+            .andExpect(content().string(not(containsString(submittedFile))));
         mvc.perform(get(video)).andExpect(status().isNotFound());
         mvc.perform(get(video).session(adminSession)).andExpect(status().isOk());
         mvc.perform(
@@ -174,6 +193,8 @@ class ExhibitionTest {
         ).andExpect(status().isForbidden());
 
         store.review(1, entry.video(), true);
+        mvc.perform(get(video).session(studentSession)).andExpect(status().isNotFound());
+        mvc.perform(get(video).session(teacherSession)).andExpect(status().isOk());
         mvc.perform(get(home).session(studentSession))
             .andExpect(status().isOk())
             .andExpect(header().string("Cache-Control", "no-store"))

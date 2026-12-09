@@ -120,14 +120,13 @@
 
       <section
         class="panel"
-        th:if="${!admin && !ownEntries.isEmpty()}"
+        th:if="${!staff && !ownEntries.isEmpty()}"
         aria-labelledby="submitted-title"
       >
         <h2 id="submitted-title">投稿记录</h2>
         <ul class="submission-list">
           <li th:each="entry : ${ownEntries}">
             <strong th:text="${entry.clubName()}"></strong>
-            <a th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}">查看作品</a>
             <span
               class="state-chip"
               th:classappend="${entry.approved()} ? 'is-approved' : 'is-pending'"
@@ -137,8 +136,8 @@
         </ul>
       </section>
 
-      <section class="panel" th:if="${admin}" aria-labelledby="admin-title">
-        <h2 id="admin-title">评选管理</h2>
+      <section class="panel" th:if="${staff}" aria-labelledby="admin-title">
+        <h2 id="admin-title" th:text="${admin ? '评选管理' : '作品预览'}">作品预览</h2>
         <p th:if="${entries.isEmpty()}">还没有收到作品。</p>
         <ul th:if="${!entries.isEmpty()}">
           <li th:each="entry : ${entries.values()}">
@@ -147,7 +146,7 @@
             <span th:text="${entry.approved() ? ' · 审核通过' : ' · 待审核'}"></span>
             <form
               class="review"
-              th:if="${phase == 'SUBMISSION' || phase == 'REVIEW'}"
+              th:if="${admin && (phase == 'SUBMISSION' || phase == 'REVIEW')}"
               action="/api/club-exhibition/review"
               method="post"
               data-action

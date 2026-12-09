@@ -96,10 +96,11 @@ public class ExhibitionController {
         model.addAttribute("votingStart", CHINA_DATE.format(store.votingStart));
         model.addAttribute("votingLastDay", CHINA_DATE.format(store.votingEnd.minusSeconds(1)));
         model.addAttribute("admin", admin);
+        model.addAttribute("staff", mayPreview(user));
         model.addAttribute("manageable", manageable);
         model.addAttribute("choices", choices);
         model.addAttribute("ownEntries", ownEntries);
-        model.addAttribute("entries", admin ? state.entries() : Map.of());
+        model.addAttribute("entries", mayPreview(user) ? state.entries() : Map.of());
         return "page/club-exhibition";
     }
 
@@ -293,18 +294,9 @@ public class ExhibitionController {
             .filter(item -> item.video().equals(id))
             .findFirst()
             .orElseThrow(() -> SchoolAccounts.error(404, "作品不存在"));
-        if (
-            !entry.approved() || !publicPhase(store.phaseAt(store.now()))
-        ) {
-            var user = viewer(request);
-            if (
-                user == null ||
-                (!(user instanceof Admin) &&
-                    !SchoolAccounts.key(user.getEmail()).equals(entry.submitter()) &&
-                    !canManage(workspace.clubs(user), entry.club()))
-            ) {
-                throw SchoolAccounts.error(404, "作品不存在");
-            }
+        if ((!entry.approved() || !publicPhase(store.phaseAt(store.now()))) &&
+            !mayPreview(viewer(request))) {
+            throw SchoolAccounts.error(404, "作品不存在");
         }
         ExhibitionFile format = entry.fileFormat();
         Path path = store.file(id, format);
@@ -352,6 +344,10 @@ public class ExhibitionController {
             "仅管理员可操作"
         );
         workspace.mutation(request);
+    }
+
+    private static boolean mayPreview(UserBase user) {
+        return user instanceof Admin || user instanceof Teacher;
     }
 
     private static boolean student(UserBase user) {
