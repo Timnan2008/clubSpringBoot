@@ -37,16 +37,18 @@
       <header>
         <h1>优秀社长评选</h1>
         <p th:switch="${phase}">
+          <span th:case="'UPCOMING'"
+                th:text="${submissionStart} + '开放投稿，' + ${deadline} + '当天仍可提交（北京时间）'"></span>
           <span th:case="'SUBMISSION'" th:text="'作品征集中 · ' + ${deadline} + '当天仍可提交（北京时间）'"
             >作品征集中</span
           >
-          <span th:case="'REVIEW'" th:text="'征集已结束，' + ${votingStart} + '公开作品并开放点赞'"></span>
+          <span th:case="'REVIEW'" >作品征集已结束。</span>
           <span th:case="'VOTING'">点赞进行中 · 每个学生账号可为一份作品点赞</span>
           <span th:case="'RESULTS'">点赞已结束</span>
         </p>
         <p
-          th:if="${phase == 'SUBMISSION'}"
-          th:text="'作品统一公开及点赞时间 · ' + ${votingStart} + '至' + ${votingLastDay} + '（北京时间）'"
+          th:if="${phase == 'UPCOMING' || phase == 'SUBMISSION' || phase == 'REVIEW'}"
+          th:text="${votingStart} + '公开作品并开放点赞，' + ${votingDeadline} + '截止（北京时间）'"
         ></p>
       </header>
 
@@ -146,7 +148,7 @@
             <span th:text="${entry.approved() ? ' · 审核通过' : ' · 待审核'}"></span>
             <form
               class="review"
-              th:if="${admin && (phase == 'SUBMISSION' || phase == 'REVIEW')}"
+              th:if="${admin && phase != 'VOTING' && phase != 'RESULTS'}"
               action="/api/club-exhibition/review"
               method="post"
               data-action

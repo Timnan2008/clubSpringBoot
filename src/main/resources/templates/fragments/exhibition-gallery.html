@@ -3,6 +3,7 @@
   <h2 id="gallery-title" th:text="${phase == 'RESULTS' ? '优秀社长评选 · 点赞统计' : '优秀社长评选 · 作品展示与点赞'}">
     参评作品
   </h2>
+  <p th:if="${phase == 'VOTING'}" th:text="'点赞截止 · ' + ${votingDeadline} + '（北京时间）'"></p>
   <p th:if="${phase == 'VOTING' && voted != null}">你已为一份作品点赞。</p>
   <p th:if="${phase == 'VOTING' && !loggedIn}">
     <a th:href="@{/page/user/login(next=${loginNext})}">登录校园账号后点赞</a>

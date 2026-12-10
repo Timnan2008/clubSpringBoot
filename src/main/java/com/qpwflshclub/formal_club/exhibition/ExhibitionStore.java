@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class ExhibitionStore {
 
     public enum Phase {
+        UPCOMING,
         SUBMISSION,
         REVIEW,
         VOTING,
@@ -79,6 +80,7 @@ public class ExhibitionStore {
     private final ObjectMapper mapper;
     private final Path root;
     private final Clock clock;
+    final Instant submissionStart;
     final Instant deadline;
     final Instant votingStart;
     final Instant votingEnd;
@@ -87,23 +89,26 @@ public class ExhibitionStore {
     public ExhibitionStore(
         ObjectMapper mapper,
         @Value("${club.exhibition-dir:./data/club-exhibition-2026}") String root,
-        @Value("${club.exhibition-deadline:2026-12-21T16:00:00Z}") String deadline,
-        @Value("${club.exhibition-voting-start:2026-12-21T16:00:00Z}") String votingStart,
-        @Value("${club.exhibition-voting-end:2026-12-28T16:00:00Z}") String votingEnd
+        @Value("${club.exhibition-submission-start:2026-12-13T16:00:00Z}") String submissionStart,
+        @Value("${club.exhibition-deadline:2026-12-28T16:00:00Z}") String deadline,
+        @Value("${club.exhibition-voting-start:2026-12-28T16:00:00Z}") String votingStart,
+        @Value("${club.exhibition-voting-end:2026-12-31T15:00:00Z}") String votingEnd
     ) {
-        this(mapper, root, Instant.parse(deadline), Instant.parse(votingStart),
-            Instant.parse(votingEnd), Clock.systemUTC());
+        this(mapper, root, Instant.parse(submissionStart), Instant.parse(deadline),
+            Instant.parse(votingStart), Instant.parse(votingEnd), Clock.systemUTC());
     }
 
     ExhibitionStore(
-        ObjectMapper mapper, String root, Instant deadline, Instant votingStart,
+        ObjectMapper mapper, String root, Instant submissionStart, Instant deadline, Instant votingStart,
         Instant votingEnd, Clock clock
     ) {
-        if (deadline.isAfter(votingStart) || !votingStart.isBefore(votingEnd)) {
+        if (!submissionStart.isBefore(deadline) || deadline.isAfter(votingStart) ||
+            !votingStart.isBefore(votingEnd)) {
             throw new IllegalArgumentException("Invalid exhibition schedule");
         }
         this.mapper = mapper;
         this.root = Path.of(root).toAbsolutePath().normalize();
+        this.submissionStart = submissionStart;
         this.deadline = deadline;
         this.votingStart = votingStart;
         this.votingEnd = votingEnd;
@@ -115,6 +120,7 @@ public class ExhibitionStore {
     }
 
     Phase phaseAt(Instant time) {
+        if (time.isBefore(submissionStart)) return Phase.UPCOMING;
         if (time.isBefore(deadline)) return Phase.SUBMISSION;
         if (time.isBefore(votingStart)) return Phase.REVIEW;
         if (time.isBefore(votingEnd)) return Phase.VOTING;
@@ -141,12 +147,16 @@ public class ExhibitionStore {
         return Files.createTempFile(root, "upload-", ".part");
     }
 
+    void requireSubmissionAt(Instant time) {
+        if (time.isBefore(submissionStart)) throw conflict("作品提交尚未开放");
+        if (!time.isBefore(deadline)) throw conflict("作品提交已截止");
+    }
+
     synchronized Entry submit(Entry entry, Instant receivedAt, boolean canManageClub)
         throws IOException {
         State state = read();
-        if (!receivedAt.isBefore(deadline) || phaseAt(now()) != Phase.SUBMISSION) {
-            throw conflict("作品提交已截止");
-        }
+        requireSubmissionAt(receivedAt);
+        requireSubmissionAt(now());
         Entry previous = state.entries().get(entry.club());
         if (
             previous != null &&
@@ -176,7 +186,9 @@ public class ExhibitionStore {
     synchronized void vote(String account, int club) throws IOException {
         State state = read();
         Entry entry = state.entries().get(club);
-        if (phaseAt(now()) != Phase.VOTING) throw conflict("当前未开放点赞");
+        Phase phase = phaseAt(now());
+        if (phase == Phase.RESULTS) throw conflict("点赞已截止");
+        if (phase != Phase.VOTING) throw conflict("点赞尚未开放");
         if (entry == null || !entry.approved()) throw conflict("该作品未开放点赞");
         Integer previous = state.votes().putIfAbsent(account, club);
         if (previous != null) {

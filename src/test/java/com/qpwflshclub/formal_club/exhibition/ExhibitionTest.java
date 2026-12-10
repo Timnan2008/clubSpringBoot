@@ -35,9 +35,10 @@ import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
 class ExhibitionTest {
 
-    private static final Instant DEADLINE = Instant.parse("2026-12-21T16:00:00Z");
+    private static final Instant SUBMISSION_START = Instant.parse("2026-12-13T16:00:00Z");
+    private static final Instant DEADLINE = Instant.parse("2026-12-28T16:00:00Z");
     private static final Instant VOTING_START = DEADLINE;
-    private static final Instant VOTING_END = Instant.parse("2026-12-28T16:00:00Z");
+    private static final Instant VOTING_END = Instant.parse("2026-12-31T15:00:00Z");
     private Instant time = DEADLINE.minusSeconds(1);
 
     @TempDir
@@ -47,6 +48,9 @@ class ExhibitionTest {
     void reviewProtectsCurrentVersionAndOnlyOneConcurrentVotePersists() throws Exception {
         var store = store();
         var first = entry(1);
+        time = SUBMISSION_START.minusNanos(1);
+        assertThrows(ResponseStatusException.class, () -> store.submit(first, time, true));
+        time = SUBMISSION_START;
         var replacement = entry(1);
         var second = entry(2);
         store.submit(first, time, true);
@@ -130,10 +134,17 @@ class ExhibitionTest {
         var video = page + "/video/" + entry.video();
         var home = page + "/home";
 
+        time = SUBMISSION_START.minusNanos(1);
+        mvc.perform(get(page).session(studentSession))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("12 月 14 日开放投稿")))
+            .andExpect(content().string(not(containsString("data-upload"))));
+        time = SUBMISSION_START;
+
         mvc.perform(get(page))
             .andExpect(status().isOk())
-            .andExpect(content().string(containsString("12 月 21 日当天仍可提交")))
-            .andExpect(content().string(containsString("12 月 22 日至12 月 28 日")))
+            .andExpect(content().string(containsString("12 月 28 日当天仍可提交")))
+            .andExpect(content().string(containsString("12 月 31 日 23:00")))
             .andExpect(content().string(containsString("WFL-crest.svg")))
             .andExpect(content().string(containsString("登录或注册")))
             .andExpect(content().string(containsString("next=%2Fpage%2Fclub-exhibition")))
@@ -223,15 +234,16 @@ class ExhibitionTest {
                 .header("X-Workspace-Token", "test")
                 .param("club", "1")
         ).andExpect(status().isOk());
-        time = VOTING_END.minusSeconds(1);
+        time = VOTING_END.minusNanos(1);
+        store.vote("last-eligible-account", 1);
         mvc.perform(get(home).session(studentSession))
             .andExpect(status().isOk())
             .andExpect(content().string(containsString("你已点赞")))
-            .andExpect(content().string(not(containsString("1 个赞"))));
+            .andExpect(content().string(not(containsString("2 个赞"))));
         time = VOTING_END;
         mvc.perform(get(home))
             .andExpect(status().isOk())
-            .andExpect(content().string(containsString("1 个赞")))
+            .andExpect(content().string(containsString("2 个赞")))
             .andExpect(content().string(not(containsString("/vote"))));
         mvc.perform(post("/api/club-exhibition/vote")
             .session(studentSession).header("X-Workspace-Token", "test").param("club", "1"))
@@ -342,6 +354,7 @@ class ExhibitionTest {
         return new ExhibitionStore(
             new ObjectMapper(),
             directory.toString(),
+            SUBMISSION_START,
             DEADLINE,
             VOTING_START,
             VOTING_END,

@@ -38,6 +38,10 @@ public class ExhibitionController {
         "M 月 d 日"
     ).withZone(ZoneId.of("Asia/Shanghai"));
 
+    private static final DateTimeFormatter CHINA_DATE_TIME = DateTimeFormatter.ofPattern(
+        "M 月 d 日 HH:mm"
+    ).withZone(ZoneId.of("Asia/Shanghai"));
+
     private final ExhibitionStore store;
     private final SchoolAccounts accounts;
     private final WorkspaceAccess workspace;
@@ -92,9 +96,9 @@ public class ExhibitionController {
                       )
                       .toList();
         addGallery(model, request, state, phase, user, PAGE);
+        model.addAttribute("submissionStart", CHINA_DATE.format(store.submissionStart));
         model.addAttribute("deadline", CHINA_DATE.format(store.deadline.minusSeconds(1)));
         model.addAttribute("votingStart", CHINA_DATE.format(store.votingStart));
-        model.addAttribute("votingLastDay", CHINA_DATE.format(store.votingEnd.minusSeconds(1)));
         model.addAttribute("admin", admin);
         model.addAttribute("staff", mayPreview(user));
         model.addAttribute("manageable", manageable);
@@ -140,6 +144,7 @@ public class ExhibitionController {
             .toList();
         var account = user == null ? null : SchoolAccounts.key(user.getEmail());
         model.addAttribute("phase", phase.name());
+        model.addAttribute("votingDeadline", CHINA_DATE_TIME.format(store.votingEnd));
         model.addAttribute("loggedIn", user != null);
         model.addAttribute("canVote", student(user));
         model.addAttribute("token", user == null ? "" : workspace.token(request));
@@ -192,13 +197,11 @@ public class ExhibitionController {
         Instant receivedAt = store.now();
         var user = accounts.current(request);
         workspace.mutation(request);
+        store.requireSubmissionAt(receivedAt);
         var selected = clubs
             .findById(club)
             .orElseThrow(() -> SchoolAccounts.error(400, "请选择有效社团"));
         boolean canManageClub = canManage(workspace.clubs(user), club);
-        if (store.phaseAt(receivedAt) != Phase.SUBMISSION) {
-            throw SchoolAccounts.error(409, "作品提交已截止");
-        }
         String name = cleanFilename(filename);
         String id = UUID.randomUUID().toString();
         Path input = store.stagingFile();
