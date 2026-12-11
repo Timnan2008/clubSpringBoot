@@ -29,6 +29,7 @@ class BookingPolicyTest {
                 new BookingPolicy.Period(LocalTime.of(16, 30), LocalTime.of(18, 30))
             ),
             null,
+            null,
             forceOpen,
             forceStart,
             forceEnd,
@@ -105,6 +106,44 @@ class BookingPolicyTest {
                 start(LocalDate.of(2026, 9, 18), "16:30") + 1200
             )
         ).isFalse();
+    }
+
+    @Test
+    void fridayWindowJsonKeepsWeekdaysAndAddsFridayAfternoon() throws Exception {
+        var policy = new ObjectMapper().findAndRegisterModules().readValue(
+            """
+            {"zone":"Asia/Shanghai","slotMinutes":20,"weeklyLimit":3,"dailyLimit":3,"bookingDays":[1,2,3,4,5,6,7],"studentOpenDays":[1,2,3,4,5,6,7],"studentOpen":"00:00","studentClose":"23:59:59","teacherDeadline":"19:00","periods":[{"start":"11:30","end":"12:50"},{"start":"16:30","end":"18:30"}],"fridayPeriods":[{"start":"11:30","end":"12:50"},{"start":"15:10","end":"16:50"}],"dayPeriods":{"1":[{"start":"11:30","end":"12:50"},{"start":"16:30","end":"18:30"}],"2":[{"start":"11:30","end":"12:50"},{"start":"16:30","end":"18:30"}],"3":[{"start":"11:30","end":"12:50"},{"start":"16:30","end":"18:30"}],"4":[{"start":"11:30","end":"12:50"},{"start":"16:30","end":"18:30"}],"5":[{"start":"11:30","end":"12:50"},{"start":"15:10","end":"16:50"}],"6":[{"start":"13:00","end":"19:00"}],"7":[{"start":"13:00","end":"19:00"}]},"rulesVersion":5}
+            """,
+            BookingPolicy.class
+        );
+
+        assertThat(policy.slotsFor(DayOfWeek.FRIDAY)).containsExactly(
+            LocalTime.of(11, 30),
+            LocalTime.of(11, 50),
+            LocalTime.of(12, 10),
+            LocalTime.of(12, 30),
+            LocalTime.of(15, 10),
+            LocalTime.of(15, 30),
+            LocalTime.of(15, 50),
+            LocalTime.of(16, 10),
+            LocalTime.of(16, 30)
+        );
+        assertThat(policy.slotsFor(DayOfWeek.MONDAY)).hasSize(10);
+        assertThat(policy.slotsFor(DayOfWeek.SATURDAY)).hasSize(18);
+        // 时间轴按时间排序，周末和工作日的时隙混在一条线上
+        assertThat(policy.slots()).isSorted();
+        assertThat(policy.slots()).contains(LocalTime.of(11, 30), LocalTime.of(13, 0), LocalTime.of(15, 10));
+
+        long mondayLunch = start(LocalDate.of(2026, 12, 14), "11:30");
+        long mondayEvening = start(LocalDate.of(2026, 12, 14), "16:30");
+        long fridaySlot = start(LocalDate.of(2026, 12, 18), "15:10");
+        long fridayAfter = start(LocalDate.of(2026, 12, 18), "17:10");
+        long saturday = start(LocalDate.of(2026, 12, 19), "13:00");
+        assertThat(policy.validSlot(mondayLunch, mondayLunch + 1200)).isTrue();
+        assertThat(policy.validSlot(mondayEvening, mondayEvening + 1200)).isTrue();
+        assertThat(policy.validSlot(fridaySlot, fridaySlot + 1200)).isTrue();
+        assertThat(policy.validSlot(fridayAfter, fridayAfter + 1200)).isFalse();
+        assertThat(policy.validSlot(saturday, saturday + 1200)).isTrue();
     }
 
     @Test
