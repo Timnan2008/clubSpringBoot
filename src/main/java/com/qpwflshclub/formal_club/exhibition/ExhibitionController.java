@@ -34,7 +34,11 @@ public class ExhibitionController {
 
     private static final String PAGE = "/page/club-exhibition";
     private static final String API = "/api/club-exhibition";
-    private static final DateTimeFormatter CHINA_TIME = DateTimeFormatter.ofPattern(
+    private static final DateTimeFormatter CHINA_DATE = DateTimeFormatter.ofPattern(
+        "M 月 d 日"
+    ).withZone(ZoneId.of("Asia/Shanghai"));
+
+    private static final DateTimeFormatter CHINA_DATE_TIME = DateTimeFormatter.ofPattern(
         "M 月 d 日 HH:mm"
     ).withZone(ZoneId.of("Asia/Shanghai"));
 
@@ -59,8 +63,8 @@ public class ExhibitionController {
     public String page(HttpServletRequest request, HttpServletResponse response, Model model)
         throws IOException {
         response.setHeader("Cache-Control", "no-store");
+        var phase = store.phaseAt(store.now());
         var state = store.read();
-        var phase = state.effectivePhase(Instant.now(), store.deadline);
         var user = viewer(request);
         boolean admin = user instanceof Admin;
         var manageable = user == null ? List.<Club>of() : workspace.clubs(user);
@@ -91,6 +95,34 @@ public class ExhibitionController {
                               canManage(manageable, entry.club())
                       )
                       .toList();
+        addGallery(model, request, state, phase, user, PAGE);
+        model.addAttribute("submissionStart", CHINA_DATE.format(store.submissionStart));
+        model.addAttribute("deadline", CHINA_DATE.format(store.deadline.minusSeconds(1)));
+        model.addAttribute("votingStart", CHINA_DATE.format(store.votingStart));
+        model.addAttribute("admin", admin);
+        model.addAttribute("staff", mayPreview(user));
+        model.addAttribute("manageable", manageable);
+        model.addAttribute("choices", choices);
+        model.addAttribute("ownEntries", ownEntries);
+        model.addAttribute("entries", mayPreview(user) ? state.entries() : Map.of());
+        return "page/club-exhibition";
+    }
+
+    @GetMapping(PAGE + "/home")
+    public String home(HttpServletRequest request, HttpServletResponse response, Model model)
+        throws IOException {
+        response.setHeader("Cache-Control", "no-store");
+        var phase = store.phaseAt(store.now());
+        if (publicPhase(phase)) {
+            addGallery(model, request, store.read(), phase, viewer(request), "/");
+        }
+        return "fragments/exhibition-gallery :: gallery";
+    }
+
+    private void addGallery(
+        Model model, HttpServletRequest request, ExhibitionStore.State state,
+        Phase phase, UserBase user, String loginNext
+    ) {
         Map<Integer, Long> counts =
             phase == Phase.RESULTS
                 ? state
@@ -99,7 +131,7 @@ public class ExhibitionController {
                       .stream()
                       .collect(Collectors.groupingBy(id -> id, Collectors.counting()))
                 : Map.of();
-        var visible = state
+        var visible = !publicPhase(phase) ? List.<Entry>of() : state
             .entries()
             .values()
             .stream()
@@ -110,20 +142,20 @@ public class ExhibitionController {
                     .thenComparingInt(Entry::club)
             )
             .toList();
+        var account = user == null ? null : SchoolAccounts.key(user.getEmail());
         model.addAttribute("phase", phase.name());
-        model.addAttribute("deadline", CHINA_TIME.format(store.deadline));
-        model.addAttribute("admin", admin);
+        model.addAttribute("votingDeadline", CHINA_DATE_TIME.format(store.votingEnd));
         model.addAttribute("loggedIn", user != null);
         model.addAttribute("canVote", student(user));
         model.addAttribute("token", user == null ? "" : workspace.token(request));
-        model.addAttribute("manageable", manageable);
-        model.addAttribute("choices", choices);
-        model.addAttribute("ownEntries", ownEntries);
-        model.addAttribute("entries", state.entries());
+        model.addAttribute("loginNext", loginNext);
         model.addAttribute("visible", visible);
         model.addAttribute("counts", counts);
         model.addAttribute("voted", account == null ? null : state.votes().get(account));
-        return "page/club-exhibition";
+    }
+
+    private static boolean publicPhase(Phase phase) {
+        return phase == Phase.VOTING || phase == Phase.RESULTS;
     }
 
     @PostMapping(value = API + "/submission", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
@@ -162,16 +194,14 @@ public class ExhibitionController {
         InputStream stream,
         HttpServletRequest request
     ) throws IOException {
-        Instant receivedAt = Instant.now();
+        Instant receivedAt = store.now();
         var user = accounts.current(request);
         workspace.mutation(request);
+        store.requireSubmissionAt(receivedAt);
         var selected = clubs
             .findById(club)
             .orElseThrow(() -> SchoolAccounts.error(400, "请选择有效社团"));
         boolean canManageClub = canManage(workspace.clubs(user), club);
-        if (store.read().effectivePhase(receivedAt, store.deadline) != Phase.SUBMISSION) {
-            throw SchoolAccounts.error(409, "作品提交已截止");
-        }
         String name = cleanFilename(filename);
         String id = UUID.randomUUID().toString();
         Path input = store.stagingFile();
@@ -241,24 +271,15 @@ public class ExhibitionController {
         return Map.of("ok", "true", "message", approve ? "已审核通过" : "已撤回通过");
     }
 
-    @PostMapping(API + "/phase")
-    @ResponseBody
-    public Map<String, String> phase(@RequestParam Phase next, HttpServletRequest request)
-        throws IOException {
-        requireAdmin(request);
-        store.advance(next);
-        return Map.of("ok", "true", "message", "评选阶段已更新");
-    }
-
     @PostMapping(API + "/vote")
     @ResponseBody
     public Map<String, String> vote(@RequestParam int club, HttpServletRequest request)
         throws IOException {
         var user = accounts.current(request);
         workspace.mutation(request);
-        if (!student(user)) throw SchoolAccounts.error(403, "请使用学生账号投票");
+        if (!student(user)) throw SchoolAccounts.error(403, "请使用学生账号点赞");
         store.vote(SchoolAccounts.key(user.getEmail()), club);
-        return Map.of("ok", "true", "message", "投票成功");
+        return Map.of("ok", "true", "message", "点赞成功");
     }
 
     @GetMapping({ PAGE + "/video/{id}", PAGE + "/file/{id}" })
@@ -276,17 +297,9 @@ public class ExhibitionController {
             .filter(item -> item.video().equals(id))
             .findFirst()
             .orElseThrow(() -> SchoolAccounts.error(404, "作品不存在"));
-        if (
-            !entry.approved() || (state.phase() != Phase.VOTING && state.phase() != Phase.RESULTS)
-        ) {
-            var user = viewer(request);
-            if (
-                user == null ||
-                (!SchoolAccounts.key(user.getEmail()).equals(entry.submitter()) &&
-                    !canManage(workspace.clubs(user), entry.club()))
-            ) {
-                throw SchoolAccounts.error(404, "作品不存在");
-            }
+        if ((!entry.approved() || !publicPhase(store.phaseAt(store.now()))) &&
+            !mayPreview(viewer(request))) {
+            throw SchoolAccounts.error(404, "作品不存在");
         }
         ExhibitionFile format = entry.fileFormat();
         Path path = store.file(id, format);
@@ -334,6 +347,10 @@ public class ExhibitionController {
             "仅管理员可操作"
         );
         workspace.mutation(request);
+    }
+
+    private static boolean mayPreview(UserBase user) {
+        return user instanceof Admin || user instanceof Teacher;
     }
 
     private static boolean student(UserBase user) {

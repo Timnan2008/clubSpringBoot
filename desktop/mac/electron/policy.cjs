@@ -48,6 +48,15 @@ function resourcePath(key, a = {}) {
       ({ join: "/join", members: "/members", requests: "/join-requests" }[key] || "")
     );
   if (key === "conversation") return "/api/campus-social/conversations/" + account(a.peer);
+  if (key === "attachment")
+    return (
+      "/api/campus-social/conversations/" +
+      account(a.peer) +
+      "/messages/" +
+      uuid(a.message) +
+      "/files/" +
+      uuid(a.file)
+    );
   if (key === "key") return "/api/campus-social/keys/" + account(a.id);
   if (key === "replies") return "/api/campus-social/posts/" + uuid(a.id) + "/replies";
   if (key === "users")

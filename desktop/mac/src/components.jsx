@@ -33,6 +33,7 @@ import {
 } from "@phosphor-icons/react";
 import { categories, imageURL, eventStatus } from "./data";
 import { useUI } from "./ui";
+import BrandLogo from "./BrandLogo";
 
 export const icons = {
   home: House,
@@ -97,7 +98,9 @@ export function Sidebar({ page, navigate, data }) {
   return (
     <aside className="sidebar">
       <div className="school-brand">
-        <img src="../assets/crest.svg" alt="学校校徽" />
+        <span className="school-brand-marks">
+          <BrandLogo className="sidebar-app-logo" />
+        </span>
         <div>
           <strong>青浦世外</strong>
           <small>校园社团管理</small>
@@ -117,7 +120,7 @@ export function Sidebar({ page, navigate, data }) {
             return null;
           if (key === "addClub" && data.user?.role !== "admin") return null;
           const Icon = icons[key];
-          const count = key === "mine" ? data.mine.length : key === "messages" ? data.unread : 0;
+          const count = data.counts?.[key] || 0;
           const group = {
             home: "校园",
             creativity: "社团分类",
@@ -135,7 +138,11 @@ export function Sidebar({ page, navigate, data }) {
               >
                 <Icon size={18} weight="regular" />
                 <span>{label}</span>
-                {count > 0 && <b className="badge">{count}</b>}
+                {count > 0 && (
+                  <b className="badge" aria-label={`${count} 项待处理`}>
+                    {count > 99 ? "99+" : count}
+                  </b>
+                )}
               </button>
             </React.Fragment>
           );

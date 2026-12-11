@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">青浦世外社团管理 Logo（浅色）</title>
+  <desc id="desc">圆角方形底板中，两块向右倾斜的圆角平行四边形相互连接，前方蓝色图形内是白色三人群组。</desc>
+  <defs>
+    <linearGradient id="front-gradient" x1="112" y1="329" x2="368" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1D74EF" />
+      <stop offset="1" stop-color="#58A6FF" />
+    </linearGradient>
+  </defs>
+  <rect x="32" y="32" width="448" height="448" rx="108" fill="#F5F7FA" />
+  <path d="M221 180H399C409 180 416 189 414 199L379 383C377 392 370 398 360 398H180C169 398 161 389 163 378L198 196C200 187 208 180 221 180Z" fill="#BBE800" transform="rotate(-7 256 256)" />
+  <path d="M169 108H351C363 108 370 118 368 130L335 310C333 321 325 329 313 329H128C116 329 106 319 108 307L142 128C144 116 153 108 169 108Z" fill="url(#front-gradient)" transform="rotate(-7 256 256)" />
+  <g fill="#FFFFFF">
+    <circle cx="191" cy="192" r="14.5" />
+    <circle cx="285" cy="192" r="14.5" />
+    <circle cx="238" cy="174" r="18" />
+    <path d="M155 268V259C155 231 170 215 191 215C208 215 220 224 226 239C218 247 214 257 214 268H155Z" />
+    <path d="M262 239C268 224 280 215 297 215C318 215 333 231 333 259V268H262C262 257 258 247 250 239H262Z" transform="translate(-12 0)" />
+    <path d="M190 268V258C190 227 209 207 238 207C267 207 286 227 286 258V268H190Z" />
+  </g>
+</svg>

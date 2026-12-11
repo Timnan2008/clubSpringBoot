@@ -237,6 +237,10 @@ app.whenReady().then(() => {
     trusted(e);
     return client.read(key, input);
   });
+  ipcMain.handle("club:read-attachment", (e, input) => {
+    trusted(e);
+    return client.readAttachment(input);
+  });
   ipcMain.handle("club:write", async (e, key, input) => {
     trusted(e);
     const result = await client.write(key, input);

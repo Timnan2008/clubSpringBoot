@@ -37,6 +37,30 @@ test("calendar queries are valid, bounded dates", () => {
     "/api/campus-social/calendar?from=2026-11-01&to=2026-12-01",
   );
 });
+test("attachment reads stay on the fixed conversation route and preserve bytes", async () => {
+  const peer = "a".repeat(64);
+  const message = "11111111-1111-1111-1111-111111111111";
+  const file = "22222222-2222-2222-2222-222222222222";
+  const route =
+    "/api/campus-social/conversations/" +
+    peer +
+    "/messages/" +
+    message +
+    "/files/" +
+    file;
+  assert.equal(resourcePath("attachment", { peer, message, file }), route);
+  assert.throws(() => resourcePath("attachment", { peer: "someone@example.com", message, file }));
+  const client = createClient(async (actual) => {
+    assert.equal(actual, route);
+    return new Response(new Uint8Array([1, 2, 3]), {
+      headers: { "content-type": "application/octet-stream" },
+    });
+  });
+  const result = await client.readAttachment({ peer, message, file });
+  assert.equal(result.ok, true);
+  assert.deepEqual([...result.data.bytes], [1, 2, 3]);
+  assert.equal(result.data.contentType, "application/octet-stream");
+});
 test("account mutation obtains a session token without exposing it to renderer", async () => {
   const calls = [];
   const client = createClient(async (route, options) => {

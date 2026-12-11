@@ -1,0 +1,56 @@
+<section class="exhibition-gallery" th:fragment="gallery" th:data-token="${token}"
+  th:if="${phase == 'VOTING' || phase == 'RESULTS'}" aria-labelledby="gallery-title">
+  <h2 id="gallery-title" th:text="${phase == 'RESULTS' ? '优秀社长评选 · 点赞统计' : '优秀社长评选 · 作品展示与点赞'}">
+    参评作品
+  </h2>
+  <p th:if="${phase == 'VOTING'}" th:text="'点赞截止 · ' + ${votingDeadline} + '（北京时间）'"></p>
+  <p th:if="${phase == 'VOTING' && voted != null}">你已为一份作品点赞。</p>
+  <p th:if="${phase == 'VOTING' && !loggedIn}">
+    <a th:href="@{/page/user/login(next=${loginNext})}">登录校园账号后点赞</a>
+  </p>
+  <p th:if="${phase == 'VOTING' && loggedIn && !canVote}">请使用学生账号点赞。</p>
+  <p th:if="${visible.isEmpty()}">暂无审核通过的作品。</p>
+  <div class="gallery">
+    <article class="exhibition-work" th:each="entry : ${visible}">
+      <h3 th:text="${entry.clubName()}"></h3>
+      <video
+        th:if="${entry.fileFormat().name() == 'VIDEO'}"
+        controls
+        playsinline
+        preload="none"
+        th:src="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
+      ></video>
+      <a
+        class="work-image"
+        th:if="${entry.fileFormat().inlineImage()}"
+        th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
+      >
+        <img
+          loading="lazy"
+          th:src="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
+          th:alt="${entry.clubName()}"
+        />
+      </a>
+      <a
+        class="download"
+        th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()},download=true)}"
+        >下载作品</a
+      >
+      <p
+        th:if="${phase == 'RESULTS'}"
+        th:text="${(counts.containsKey(entry.club()) ? counts.get(entry.club()) : 0) + ' 个赞'}"
+      ></p>
+      <strong th:if="${voted == entry.club()}">你已点赞</strong>
+      <form
+        th:if="${phase == 'VOTING' && canVote && voted == null}"
+        action="/api/club-exhibition/vote"
+        method="post"
+        data-action
+        th:attr="data-confirm=${'确定为「' + entry.clubName() + '」点赞？每个学生账号只能为一份作品点赞，提交后不可更改。'}"
+      >
+        <input type="hidden" name="club" th:value="${entry.club()}" />
+        <button type="submit">点赞</button>
+      </form>
+    </article>
+  </div>
+</section>

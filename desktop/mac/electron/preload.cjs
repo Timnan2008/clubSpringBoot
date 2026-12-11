@@ -3,6 +3,7 @@ contextBridge.exposeInMainWorld(
   "clubDesktop",
   Object.freeze({
     read: (key, input) => ipcRenderer.invoke("club:read", key, input),
+    readAttachment: (input) => ipcRenderer.invoke("club:read-attachment", input),
     info: () => ipcRenderer.invoke("club:info"),
     write: (key, input) => ipcRenderer.invoke("club:write", key, input),
     setServer: (name) => ipcRenderer.invoke("club:server", name),

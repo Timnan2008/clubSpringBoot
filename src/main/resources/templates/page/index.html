@@ -3,7 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/png" href="/other%20photo/WFL-logo.png" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" type="image/svg+xml" href="/brand/logo-light.svg" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/svg+xml" href="/brand/logo-dark.svg" media="(prefers-color-scheme: dark)" />
     <meta
       name="description"
       content="QPWFLHS Club - Discover and explore campus clubs at Shanghai Qingpu World Foreign Language High School."
@@ -11,6 +13,8 @@
     <link rel="stylesheet" href="/css/common.css?v=20260912-25" />
     <link rel="stylesheet" href="/css/index_style.css?v=20260912-25" />
     <link rel="stylesheet" href="/javascript/darkveil/home.css?v=20260912-25" />
+    <link rel="stylesheet" href="/css/exhibition-gallery.css?v=20261208-2" />
+    <script type="module" src="/javascript/club-exhibition.js?v=20261208-2"></script>
     <title th:text="#{nav.home}">首页</title>
   </head>
   <body>
@@ -49,7 +53,7 @@
       <section class="notice-section glass-card">
         <h2 class="section-title">📋 <span th:text="#{index.notice.title}">公告栏</span></h2>
         <div class="notice-board">
-          <div class="notice"><a href="/page/club-exhibition">优秀社长评选 · 作品提交与投票</a></div>
+          <div class="notice"><a href="/page/club-exhibition">优秀社长评选 · 投稿与活动日程</a></div>
           <div class="notice-important" th:text="#{index.notice.1}">
             恭喜青浦世外高中社团官网正式上线6.3.1版本！
           </div>
@@ -59,6 +63,8 @@
           </div>
         </div>
       </section>
+
+      <div class="glass-card exhibition-home" data-exhibition-home hidden></div>
 
       <!-- Excellent Clubs -->
       <section class="clubs-section glass-card">
