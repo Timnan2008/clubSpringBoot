@@ -177,9 +177,6 @@ button:active:not(:disabled) {
   line-height: 1;
   box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
 }
-.sidebar-bottom {
-  margin-top: auto;
-}
 .live-dot {
   display: inline-block;
   flex-shrink: 0;
@@ -193,30 +190,6 @@ button:active:not(:disabled) {
 .live-dot.offline {
   background: var(--danger);
   box-shadow: none;
-}
-.sidebar-user {
-  border-top: 1px solid var(--edge);
-  padding: 17px 0 19px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: none;
-  width: 100%;
-  text-align: left;
-}
-.sidebar-user > span:nth-child(2) {
-  flex: 1;
-}
-.sidebar-user strong {
-  font-size: calc(12px * var(--font-scale, 1));
-  font-weight: 500;
-  display: block;
-}
-.sidebar-user small {
-  font-size: calc(9px * var(--font-scale, 1));
-  color: var(--muted);
-  display: block;
-  margin-top: 5px;
 }
 .avatar {
   display: inline-flex;
@@ -251,22 +224,11 @@ button:active:not(:disabled) {
   padding: 0 29px;
   border-bottom: 1px solid var(--edge);
 }
-.breadcrumb {
-  font-size: calc(11px * var(--font-scale, 1));
-  display: flex;
-  gap: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.breadcrumb b {
-  font-weight: 400;
-  color: var(--text-secondary);
-}
 .search-trigger {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-left: auto;
+  margin-right: auto;
   width: 330px;
   height: 35px;
   border: 1px solid var(--edge);
@@ -1295,10 +1257,6 @@ h1 {
     padding: 0 23px;
     gap: 9px;
   }
-  .breadcrumb {
-    font-size: calc(10px * var(--font-scale, 1));
-    gap: 8px;
-  }
   .club-grid {
     gap: 10px;
   }
@@ -1331,23 +1289,15 @@ h1 {
   .sidebar-label,
   .nav-item > span,
   .nav-item > .badge,
-  .term,
-  .sidebar-user > span:nth-child(2),
-  .sidebar-user > svg {
+  .term {
     display: none;
   }
   .nav-item {
     justify-content: center;
     padding: 15px 0;
   }
-  .sidebar-user {
-    justify-content: center;
-  }
   .nav-item.selected:before {
     left: -11px;
-  }
-  .breadcrumb {
-    display: none;
   }
   .search-trigger {
     margin-left: 0;
@@ -1468,10 +1418,6 @@ button:disabled {
   margin-bottom: 3px;
   font-size: calc(13px * var(--font-scale, 1));
   gap: 12px;
-}
-.sidebar-bottom {
-  margin-top: 12px;
-  flex-shrink: 0;
 }
 .muted {
   color: var(--muted);
@@ -2507,9 +2453,6 @@ button:disabled {
     padding: 11px;
     justify-content: center;
   }
-  .sidebar-bottom {
-    margin-top: 4px;
-  }
   .school-brand {
     margin-bottom: 22px;
   }
@@ -2537,12 +2480,6 @@ button:disabled {
   }
   .school-brand {
     margin-bottom: 15px;
-  }
-  .sidebar-bottom {
-    margin-top: 5px;
-  }
-  .sidebar-user {
-    padding: 13px 8px;
   }
   .nav-item {
     padding-top: 9px;

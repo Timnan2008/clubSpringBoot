@@ -35,11 +35,11 @@ fs.writeFileSync(path.join(profile, "server.json"), JSON.stringify({ server: "lo
       const selected = theme === "dark" ? ".brand-logo-dark" : ".brand-logo-light";
       const hidden = theme === "dark" ? ".brand-logo-light" : ".brand-logo-dark";
       assert.equal(
-        await page.locator(".titlebar-logo " + selected).evaluate((node) => getComputedStyle(node).opacity),
+        await page.locator(".sidebar-app-logo " + selected).evaluate((node) => getComputedStyle(node).opacity),
         "1",
       );
       assert.equal(
-        await page.locator(".titlebar-logo " + hidden).evaluate((node) => getComputedStyle(node).opacity),
+        await page.locator(".sidebar-app-logo " + hidden).evaluate((node) => getComputedStyle(node).opacity),
         "0",
       );
       assert.ok((await page.locator("#app-favicon").getAttribute("href")).startsWith("data:image/svg+xml"));

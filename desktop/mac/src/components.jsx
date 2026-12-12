@@ -94,7 +94,6 @@ export function Action({
   );
 }
 export function Sidebar({ page, navigate, data }) {
-  const ui = useUI();
   return (
     <aside className="sidebar">
       <div className="school-brand">
@@ -148,30 +147,13 @@ export function Sidebar({ page, navigate, data }) {
           );
         })}
       </nav>
-      <div className="sidebar-bottom">
-        <button
-          className="sidebar-user"
-          onClick={() => (data.user ? navigate("settings") : ui.login())}
-        >
-          <span className="avatar">{(data.user?.name || "访").slice(0, 1)}</span>
-          <span>
-            <strong>{data.user?.name || "访客浏览"}</strong>
-            <small>{data.user ? "个人资料与设置" : "使用校园账号登录"}</small>
-          </span>
-          <CaretRight size={14} />
-        </button>
-      </div>
     </aside>
   );
 }
-export function WorkspaceHeader({ page, data, onSearch, navigate }) {
+export function WorkspaceHeader({ data, onSearch, navigate }) {
   const ui = useUI();
   return (
     <header className="workspace-header">
-      <div className="breadcrumb">
-        青浦世外<span>/</span>
-        <b>{page === "club" ? "社团详情" : labels[page] || "首页"}</b>
-      </div>
       <button className="search-trigger" onClick={onSearch}>
         <MagnifyingGlass size={18} />
         <span>搜索社团、日程或公告</span>

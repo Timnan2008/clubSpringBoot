@@ -13,7 +13,7 @@ import { ClubList, ClubDetail, Workspace } from "./ClubPages";
 import { Wall, Messages } from "./SocialPages";
 import { Calendar, Profile, Settings, Booking } from "./PersonalPages";
 import { AdminPages } from "./AdminPages";
-import BrandLogo, { useThemeFavicon } from "./BrandLogo";
+import { useThemeFavicon } from "./BrandLogo";
 import "./styles.css";
 import "./theme.css";
 import "./workbench.css";
@@ -85,11 +85,6 @@ function App() {
           className="titlebar"
           onDoubleClick={() => window.clubDesktop.windowAction("maximize")}
         >
-          <div className="titlebar-brand">
-            <BrandLogo className="titlebar-logo" />
-            <span>上海青浦世外高级中学 · 社团管理平台</span>
-          </div>
-
           {data.info.platform === "win32" && (
             <div className="window-controls">
               <button
@@ -118,7 +113,6 @@ function App() {
           <Sidebar page={page} navigate={navigate} data={data} />
           <div className="workspace">
             <WorkspaceHeader
-              page={page}
               data={data}
               onSearch={() => setSearchOpen(true)}
               navigate={navigate}

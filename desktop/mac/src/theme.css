@@ -97,9 +97,6 @@
 .titlebar {
   color: var(--text-secondary);
 }
-.titlebar-tag {
-  color: var(--muted);
-}
 .sidebar {
   padding-top: 24px;
 }
@@ -289,11 +286,7 @@ textarea {
   background: #c6364c;
   color: #fff;
 }
-.platform-win32 .titlebar-tag {
-  right: 160px;
-}
 .platform-win32 .titlebar {
-  justify-content: flex-start;
   padding-left: 22px;
 }
 .appearance-settings {
