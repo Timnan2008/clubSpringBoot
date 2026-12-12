@@ -216,14 +216,14 @@ function App() {
               )}
               {data.error && (
                 <div className="error-banner" role="alert">
-                  {data.error}
-                  <button onClick={data.refresh}>重新连接</button>
+                  {data.error} · 已保留上次加载的内容
+                  <button onClick={data.retryFailed}>重试未同步内容</button>
                 </div>
               )}
               {data.privateError && (
                 <div className="error-banner" role="status">
-                  {data.privateError}
-                  <button onClick={data.refresh}>重试同步</button>
+                  {data.privateError} · 已保留上次加载的内容
+                  <button onClick={data.retryFailed}>重试未同步内容</button>
                 </div>
               )}
               {page === "home" && (

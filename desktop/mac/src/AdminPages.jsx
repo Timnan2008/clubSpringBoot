@@ -18,7 +18,12 @@ export function AdminPages({ kind }) {
   return (
     <>
       <Heading title={title} detail="查看并处理校园管理事项。">
-        <Action secondary onClick={data.refresh} disabled={data.loading} aria-label="刷新数据">
+        <Action
+          secondary
+          onClick={() => data.refresh()}
+          disabled={data.loading}
+          aria-label="刷新数据"
+        >
           <ArrowClockwise size={16} className={data.loading ? "spin" : ""} />
           刷新
         </Action>

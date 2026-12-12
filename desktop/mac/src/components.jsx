@@ -252,6 +252,36 @@ export function Empty({ title, detail, icon: Icon = Buildings, action, onAction 
     </div>
   );
 }
+/**
+ * 区块级状态：加载中 / 加载失败 / 空状态各块自己管。
+ * 失败时不清空已加载的内容，只在这一块上方挂一条提示和一个只重试本区块的按钮。
+ */
+export function SectionStatus({ source, hasData = true, label = "内容", onRetry, children }) {
+  const error = source?.error;
+  return (
+    <>
+      {error && (
+        <div className="section-error" role="alert">
+          <span>
+            {hasData ? `${label}更新失败，已保留上次的内容` : `${label}加载失败`}
+          </span>
+          {onRetry && (
+            <button className="text-button accent" onClick={onRetry}>
+              重试
+            </button>
+          )}
+        </div>
+      )}
+      {source?.loading && !hasData && !error && (
+        <div className="loading-state">
+          <span className="live-dot" />
+          正在同步{label}…
+        </div>
+      )}
+      {children}
+    </>
+  );
+}
 export function ClubCard({ club, base, onOpen }) {
   const [failed, setFailed] = useState(false);
   const source = imageURL(club.clubItem, base);

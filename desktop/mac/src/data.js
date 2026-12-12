@@ -52,6 +52,22 @@ export function calendarRange() {
   end.setUTCMonth(end.getUTCMonth() + 1);
   return { from, to: end.toISOString().slice(0, 10) };
 }
+const SOURCES = {
+  clubs: () => bridge.read("clubs"),
+  notices: () => bridge.read("announcements"),
+  me: () => bridge.read("me"),
+  mine: () => bridge.read("mine"),
+  events: () => bridge.read("calendar", calendarRange()),
+  inbox: () => bridge.read("inbox"),
+  notifications: () => bridge.read("notifications"),
+};
+const ALL_SOURCES = Object.keys(SOURCES);
+const PRIVATE_SOURCES = ["mine", "events", "inbox", "notifications"];
+const emptyCounts = () => ({ mine: 0, workspace: 0, messages: 0, wall: 0, calendar: 0 });
+const idleSource = () => ({ loading: false, error: "" });
+const initialSources = () =>
+  ALL_SOURCES.reduce((all, key) => ({ ...all, [key]: idleSource() }), {});
+
 export function useCampus() {
   const [state, setState] = useState({
     loading: true,
@@ -62,68 +78,107 @@ export function useCampus() {
     inbox: [],
     notifications: [],
     unread: 0,
-    counts: { mine: 0, workspace: 0, messages: 0, wall: 0, calendar: 0 },
+    counts: emptyCounts(),
     user: null,
     connected: false,
     info: {},
+    sources: initialSources(),
   });
   const seq = useRef(0);
-  const refresh = useCallback(async () => {
-    const id = ++seq.current;
-    setState((s) => ({ ...s, loading: true }));
-    try {
-      if (!bridge) throw Error("请通过 Electron 打开客户端");
-      const [info, clubs, notices, me] = await Promise.all([
-        bridge.info(),
-        bridge.read("clubs"),
-        bridge.read("announcements"),
-        bridge.read("me"),
-      ]);
-      let mine, events, inbox, notifications;
-      if (me.ok)
-        [mine, events, inbox, notifications] = await Promise.all([
-          bridge.read("mine"),
-          bridge.read("calendar", calendarRange()),
-          bridge.read("inbox"),
-          bridge.read("notifications"),
-        ]);
-      if (id !== seq.current) return;
-      const notificationItems =
-        notifications?.ok && Array.isArray(notifications.data?.items)
-          ? notifications.data.items
-          : [];
-      setState({
-        loading: false,
-        info,
-        clubs: clubs.ok && Array.isArray(clubs.data) ? clubs.data : [],
-        notices: notices.ok ? notices.data : [],
-        user: me.ok ? me.data.account : null,
-        mine: mine?.ok ? mine.data : [],
-        events: events?.ok ? events.data.events : [],
-        inbox: inbox?.ok ? inbox.data : [],
-        notifications: notificationItems,
-        unread: notifications?.ok ? Number(notifications.data.unread || 0) : 0,
-        counts: notifications?.ok ? pendingCounts(notificationItems) : {
-          mine: 0,
-          workspace: 0,
-          messages: 0,
-          wall: 0,
-          calendar: 0,
-        },
-        connected: clubs.ok,
-        error: clubs.ok ? "" : clubs.message,
-        privateError: me.ok
-          ? [mine, events, inbox, notifications].find((r) => r && !r.ok)?.message
-          : !me.auth
-            ? me.message
-            : "",
-        lastSync: new Date(),
-      });
-    } catch (e) {
-      if (id === seq.current)
-        setState((s) => ({ ...s, loading: false, connected: false, error: e.message }));
+  /**
+   * 只刷新指定的数据源；失败时保留上次成功的数据，把错误记在 sources[key].error 上。
+   * 不传 keys 表示整页刷新（登录、写入后的同步仍然用这个）。
+   */
+  const refresh = useCallback(async (keys) => {
+    if (!bridge) {
+      setState((s) => ({ ...s, loading: false, error: "请通过 Electron 打开客户端" }));
+      return;
     }
+    const id = ++seq.current;
+    // 只接受数据源名或数组；直接当 onClick 用时也不会把事件对象当数据源
+    const only = Array.isArray(keys) ? keys : typeof keys === "string" ? [keys] : null;
+    const wanted = new Set(only || ALL_SOURCES);
+    // 私信、日历等需要先知道当前账号；但重试某个区块时不要顺手刷新别的区块
+    if (PRIVATE_SOURCES.some((key) => wanted.has(key))) wanted.add("me");
+    setState((s) => {
+      const sources = { ...s.sources };
+      for (const key of wanted) sources[key] = { loading: true, error: "" };
+      return { ...s, loading: true, sources };
+    });
+    let info = null;
+    try {
+      info = await bridge.info();
+    } catch {}
+    const results = {};
+    await Promise.all(
+      [...wanted].map(async (key) => {
+        try {
+          results[key] = await SOURCES[key]();
+        } catch (e) {
+          results[key] = { ok: false, message: e.message || "网络异常，请稍后重试" };
+        }
+      }),
+    );
+    if (id !== seq.current) return;
+    setState((s) => {
+      const next = {
+        ...s,
+        info: info || s.info,
+        sources: { ...s.sources },
+        loading: false,
+        lastSync: new Date(),
+      };
+      for (const key of wanted) {
+        const result = results[key];
+        const ok = Boolean(result?.ok);
+        // 未登录（auth）不是网络失败，别把它当成需要重试的错误
+        next.sources[key] = {
+          loading: false,
+          error: ok || result?.auth ? "" : result?.message || "网络异常，请稍后重试",
+        };
+        // 失败时保留上一次成功的数据，只有成功才覆盖
+        if (!ok) continue;
+        switch (key) {
+          case "clubs":
+            next.clubs = Array.isArray(result.data) ? result.data : [];
+            next.connected = true;
+            break;
+          case "notices":
+            next.notices = Array.isArray(result.data) ? result.data : [];
+            break;
+          case "me":
+            next.user = result.data?.account || s.user;
+            break;
+          case "mine":
+            next.mine = Array.isArray(result.data) ? result.data : [];
+            break;
+          case "events":
+            next.events = Array.isArray(result.data?.events) ? result.data.events : [];
+            break;
+          case "inbox":
+            next.inbox = Array.isArray(result.data) ? result.data : [];
+            break;
+          case "notifications": {
+            const items = Array.isArray(result.data?.items) ? result.data.items : [];
+            next.notifications = items;
+            next.unread = Number(result.data?.unread || 0);
+            next.counts = pendingCounts(items);
+            break;
+          }
+        }
+      }
+      next.error = next.sources.clubs.error;
+      next.privateError =
+        ["me", ...PRIVATE_SOURCES].map((key) => next.sources[key]?.error).find(Boolean) || "";
+      return next;
+    });
   }, []);
+  const refreshSource = useCallback((key) => refresh([key]), [refresh]);
+  const retryFailed = useCallback(() => {
+    const failed = ALL_SOURCES.filter((key) => state.sources[key]?.error);
+    if (!failed.length) return Promise.resolve();
+    return refresh(failed);
+  }, [refresh, state.sources]);
   useEffect(() => {
     refresh();
     let timer;
@@ -137,9 +192,10 @@ export function useCampus() {
         inbox: [],
         notifications: [],
         unread: 0,
-        counts: { mine: 0, workspace: 0, messages: 0, wall: 0, calendar: 0 },
+        counts: emptyCounts(),
         loading: true,
         privateError: "",
+        sources: initialSources(),
       }));
       clearTimeout(timer);
       timer = setTimeout(refresh, 800);
@@ -168,7 +224,7 @@ export function useCampus() {
     },
     [refresh, state.info.readOnly, state.notifications],
   );
-  return { ...state, refresh, acknowledge };
+  return { ...state, refresh, refreshSource, retryFailed, acknowledge };
 }
 export function imageURL(path, base) {
   if (typeof path !== "string" || !path.trim()) return "";

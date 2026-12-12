@@ -15,7 +15,7 @@ import {
   CaretDoubleLeft,
   CaretDoubleRight,
 } from "@phosphor-icons/react";
-import { Action, Panel, Empty, Modal } from "./components";
+import { Action, Panel, Empty, Modal, SectionStatus } from "./components";
 import {
   Heading,
   Field,
@@ -466,26 +466,33 @@ function MessagesInside() {
             <div className="conversation-label">
               最近联系 <span>{ui.data.inbox.length}</span>
             </div>
-            {ui.data.inbox.length ? (
-              ui.data.inbox.map((item) => (
-                <button
-                  key={item.account.id}
-                  className={`conversation ${peer?.id === item.account.id ? "selected" : ""}`}
-                  onClick={() => setPeer(item.account)}
-                >
-                  <span className="avatar">{(item.account.name || "同").slice(0, 1)}</span>
-                  <div>
-                    <strong>{item.account.name}</strong>
-                    {item.preview && !/端到端|加密消息/.test(item.preview) && (
-                      <p>{item.preview}</p>
-                    )}
-                  </div>
-                  {item.unread > 0 && <span className="badge">{item.unread}</span>}
-                </button>
-              ))
-            ) : (
-              <Empty title="暂无私信" />
-            )}
+            <SectionStatus
+              source={ui.data.sources?.inbox}
+              hasData={ui.data.inbox.length > 0}
+              label="会话列表"
+              onRetry={() => ui.data.refreshSource("inbox")}
+            >
+              {ui.data.inbox.length ? (
+                ui.data.inbox.map((item) => (
+                  <button
+                    key={item.account.id}
+                    className={`conversation ${peer?.id === item.account.id ? "selected" : ""}`}
+                    onClick={() => setPeer(item.account)}
+                  >
+                    <span className="avatar">{(item.account.name || "同").slice(0, 1)}</span>
+                    <div>
+                      <strong>{item.account.name}</strong>
+                      {item.preview && !/端到端|加密消息/.test(item.preview) && (
+                        <p>{item.preview}</p>
+                      )}
+                    </div>
+                    {item.unread > 0 && <span className="badge">{item.unread}</span>}
+                  </button>
+                ))
+              ) : (
+                <Empty title="暂无私信" />
+              )}
+            </SectionStatus>
           </aside>
           {peer ? (
             <Conversation
@@ -677,7 +684,7 @@ function Conversation({ peer, listHidden = false, onToggleList }) {
         {r.data?.messagingAllowed === false && <Feedback error="当前会话暂不能发送消息" />}
         <Form
           label="发送消息"
-          disabled={!keys || r.data?.messagingAllowed === false || r.loading || !!r.error}
+          disabled={!keys || r.data?.messagingAllowed === false}
           onSubmit={async (f) => {
             const plainText = f.get("message").trim();
             if (!plainText) throw Error("先写一点想说的话");

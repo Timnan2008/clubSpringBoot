@@ -23,9 +23,12 @@ export function useResource(key, input = {}, enabled = true) {
       return;
     }
     set((s) => ({ ...s, loading: true, error: "" }));
+    // 失败时不清掉上一次的数据：断网后仍能看已加载的内容，联网后点“重试”即可
     read(key, JSON.parse(encoded))
-      .then((data) => active && set({ loading: false, data, error: "" }))
-      .catch((e) => active && set({ loading: false, data: null, error: e.message }));
+      .then((data) => active && set((s) => ({ ...s, loading: false, data, error: "" })))
+      .catch(
+        (e) => active && set((s) => ({ ...s, loading: false, error: e.message || "网络异常" })),
+      );
     return () => {
       active = false;
     };
@@ -107,22 +110,30 @@ export function Heading({ title, detail, children }) {
   );
 }
 export function ResourceState({ resource, children }) {
-  if (resource.loading)
+  const hasData = resource.data != null;
+  const error = resource.error ? (
+    <div className="inline-error" role="alert">
+      <p>{resource.error}</p>
+      <button className="text-button accent" onClick={resource.reload}>
+        重试
+      </button>
+    </div>
+  ) : null;
+  // 首次加载：只显示同步状态；失败且没有旧数据：只显示错误和重试；
+  // 有旧数据时错误以细条形式挂在内容上方，内容保持可见可编辑。
+  if (!hasData && error) return error;
+  if (!hasData && resource.loading)
     return (
       <div className="loading-state">
         <span className="live-dot" />
         正在同步…
       </div>
     );
-  if (resource.error)
-    return (
-      <div className="inline-error">
-        <p>{resource.error}</p>
-        <button className="text-button accent" onClick={resource.reload}>
-          重新加载
-        </button>
-      </div>
-    );
-  return children;
+  return (
+    <>
+      {error}
+      {children}
+    </>
+  );
 }
 export const dateText = (value) => (value ? String(value).replace("T", " ").slice(0, 16) : "");

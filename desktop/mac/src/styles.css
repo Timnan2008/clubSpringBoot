@@ -1714,6 +1714,23 @@ button:disabled {
 .inline-error button {
   margin: 12px auto 0;
 }
+.section-error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--edge);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: 10px;
+  padding: 9px 13px;
+  margin-bottom: 14px;
+  font-size: calc(12px * var(--font-scale, 1));
+  color: var(--muted);
+}
+.section-error button {
+  margin-left: auto;
+  white-space: nowrap;
+}
 .home-shortcuts {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

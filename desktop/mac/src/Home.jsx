@@ -9,6 +9,7 @@ import {
   AnnouncementList,
   Timeline,
   Empty,
+  SectionStatus,
   icons,
   labels,
 } from "./components";
@@ -21,6 +22,10 @@ export default function Home({ onNotice, onNotices, onEvent, reduced }) {
   const { value, theme } = useAppearance();
   const featured = data.clubs.filter((c) => c.greatClub).slice(0, 6);
   const recommended = featured.length ? featured : data.clubs.slice(0, 6);
+  const sources = data.sources || {};
+  const eventSection = sources.events;
+  const clubSection = sources.clubs;
+  const noticeSection = sources.notices;
   const openExhibition = async () => {
     try {
       await window.clubDesktop.openCampusPage("/page/club-exhibition");
@@ -51,7 +56,12 @@ export default function Home({ onNotice, onNotices, onEvent, reduced }) {
               全部社团
               <ArrowUpRight size={16} />
             </Action>
-            <Action secondary onClick={data.refresh} disabled={data.loading} aria-label="刷新数据">
+            <Action
+              secondary
+              onClick={() => data.refresh()}
+              disabled={data.loading}
+              aria-label="刷新数据"
+            >
               <ArrowClockwise size={16} className={data.loading ? "spin" : ""} />
               刷新
             </Action>
@@ -79,7 +89,7 @@ export default function Home({ onNotice, onNotices, onEvent, reduced }) {
           })}
         </nav>
       </section>
-      {data.user && data.events.length > 0 && (
+      {data.user && (data.events.length > 0 || eventSection?.error) && (
         <section className="site-home-events">
           <div className="section-heading">
             <h2>近期活动</h2>
@@ -88,7 +98,14 @@ export default function Home({ onNotice, onNotices, onEvent, reduced }) {
               <CaretRight size={14} />
             </button>
           </div>
-          <Timeline events={data.events} user={data.user} onOpen={onEvent} />
+          <SectionStatus
+            source={eventSection}
+            hasData={data.events.length > 0}
+            label="近期活动"
+            onRetry={() => data.refreshSource("events")}
+          >
+            <Timeline events={data.events} user={data.user} onOpen={onEvent} />
+          </SectionStatus>
         </section>
       )}
       <section className="site-home-clubs">
@@ -99,17 +116,24 @@ export default function Home({ onNotice, onNotices, onEvent, reduced }) {
             <ArrowUpRight size={16} />
           </button>
         </div>
-        {recommended.length ? (
-          <div className="home-club-grid">
-            {recommended.map((c) => (
-              <ClubCard key={c.id} club={c} base={data.info.baseURL} onOpen={showClub} />
-            ))}
-          </div>
-        ) : (
-          <Empty title={data.loading ? "正在加载社团…" : "暂无社团"} />
-        )}
+        <SectionStatus
+          source={clubSection}
+          hasData={data.clubs.length > 0}
+          label="社团列表"
+          onRetry={() => data.refreshSource("clubs")}
+        >
+          {recommended.length ? (
+            <div className="home-club-grid">
+              {recommended.map((c) => (
+                <ClubCard key={c.id} club={c} base={data.info.baseURL} onOpen={showClub} />
+              ))}
+            </div>
+          ) : clubSection?.error ? null : (
+            <Empty title={clubSection?.loading ? "正在加载社团…" : "暂无社团"} />
+          )}
+        </SectionStatus>
       </section>
-      {!!data.notices.length && (
+      {(!!data.notices.length || noticeSection?.error) && (
         <section className="site-home-notices">
           <div className="section-heading">
             <h2>
@@ -121,7 +145,18 @@ export default function Home({ onNotice, onNotices, onEvent, reduced }) {
               <CaretRight size={14} />
             </button>
           </div>
-          <AnnouncementList items={data.notices} onOpen={onNotice} loading={data.loading} />
+          <SectionStatus
+            source={noticeSection}
+            hasData={data.notices.length > 0}
+            label="公告栏"
+            onRetry={() => data.refreshSource("notices")}
+          >
+            <AnnouncementList
+              items={data.notices}
+              onOpen={onNotice}
+              loading={noticeSection?.loading}
+            />
+          </SectionStatus>
         </section>
       )}
     </div>

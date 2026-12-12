@@ -14,7 +14,7 @@ import { categories, imageURL } from "./data";
 import { recallList, rememberList } from "./browse-memory.mjs";
 import { clubVisualMotif, clubVisualTheme } from "./clubVisualTheme";
 import { ClubConfetti, ClubOrnaments } from "./ClubOrnaments";
-import { Action, Panel, Empty, ClubCard, Modal } from "./components";
+import { Action, Panel, Empty, ClubCard, Modal, SectionStatus } from "./components";
 import PixelTransition from "./site/PixelTransition";
 import PixelCard from "./site/PixelCard";
 import {
@@ -61,6 +61,10 @@ export function ClubList({ category = "all", mine = false }) {
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
+  // 社团列表自己的数据源：断网重试只刷这一块，不重载整个页面
+  const listSource = mine ? "mine" : "clubs";
+  const section = data.sources?.[listSource];
+  const sectionLoading = Boolean(section?.loading);
   return (
     <>
       <Heading
@@ -82,12 +86,12 @@ export function ClubList({ category = "all", mine = false }) {
             <div className="catalog-tools-head">
               <h2>筛选社团</h2>
               <span className="result-count" role="status">
-                {data.loading ? "加载中…" : `${list.length} 个社团`}
+                {sectionLoading ? "加载中…" : `${list.length} 个社团`}
               </span>
               <button
                 className="text-button"
-                onClick={data.refresh}
-                disabled={data.loading}
+                onClick={() => data.refreshSource(listSource)}
+                disabled={sectionLoading}
                 aria-label="刷新数据"
               >
                 <ArrowClockwise size={15} />
@@ -123,20 +127,29 @@ export function ClubList({ category = "all", mine = false }) {
               ))}
             </div>
           </section>
-          {list.length ? (
-            <div className="catalog-grid">
-              {list.map((c) => (
-                <ClubCard key={c.id} club={c} base={data.info.baseURL} onOpen={ui.showClub} />
-              ))}
-            </div>
-          ) : (
-            <Empty
-              title={query ? "没有找到相符的社团" : mine ? "还没有加入社团" : "这一类暂时没有社团"}
-              detail={query ? "换个关键词再试试" : "有新的社团时，会显示在这里"}
-              action={mine ? "去发现社团" : undefined}
-              onAction={() => ui.navigate("discover")}
-            />
-          )}
+          <SectionStatus
+            source={section}
+            hasData={source.length > 0}
+            label="社团列表"
+            onRetry={() => data.refreshSource(listSource)}
+          >
+            {list.length ? (
+              <div className="catalog-grid">
+                {list.map((c) => (
+                  <ClubCard key={c.id} club={c} base={data.info.baseURL} onOpen={ui.showClub} />
+                ))}
+              </div>
+            ) : (
+              <Empty
+                title={
+                  query ? "没有找到相符的社团" : mine ? "还没有加入社团" : "这一类暂时没有社团"
+                }
+                detail={query ? "换个关键词再试试" : "有新的社团时，会显示在这里"}
+                action={mine ? "去发现社团" : undefined}
+                onAction={() => ui.navigate("discover")}
+              />
+            )}
+          </SectionStatus>
         </>
       )}
     </>
