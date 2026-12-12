@@ -11,6 +11,7 @@ import {
 } from "@phosphor-icons/react";
 import { tx } from "./language";
 import { isChatImage, decryptChatFile } from "./chat-attachments.mjs";
+import { enterAction } from "./chat-shortcuts.mjs";
 import "./ChatAttachments.css";
 import "./PostMedia.css";
 const sizeLabel = (size) =>
@@ -55,6 +56,7 @@ export function ChatComposer({
   onSend,
 }) {
   const picker = useRef(),
+    composedAt = useRef(0),
     [dragging, setDragging] = useState(false);
   return (
     <form
@@ -125,13 +127,27 @@ export function ChatComposer({
           maxLength={2000}
           value={text}
           onChange={(e) => onText(e.target.value)}
+          onCompositionStart={() => {
+            composedAt.current = 0;
+          }}
+          onCompositionEnd={() => {
+            composedAt.current = performance.now();
+          }}
           onKeyDown={(e) => {
-            // Enter confirms Chinese/Japanese IME candidates before it can send a message.
-            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229)
-              return;
+            const action = enterAction(
+              {
+                key: e.key,
+                shiftKey: e.shiftKey,
+                isComposing: e.nativeEvent.isComposing,
+                keyCode: e.keyCode,
+              },
+              { composedAt: composedAt.current, now: performance.now() },
+            );
+            // 换行和「选字确认」都交给浏览器默认行为，否则中文候选词会选不出来
+            if (action !== "send") return;
             e.preventDefault();
             if (!e.repeat && !busy && !disabled && (text.trim() || files.length))
-              e.currentTarget.form.requestSubmit();
+              e.currentTarget.form?.requestSubmit();
           }}
           onPaste={(e) => {
             const images = [...e.clipboardData.items]
@@ -143,6 +159,7 @@ export function ChatComposer({
               onFiles(images);
             }
           }}
+          title={tx("Enter 发送，Shift+Enter 换行", "Enter to send, Shift+Enter for a new line")}
           placeholder={tx("输入消息…", "Message…")}
         />
         <button
