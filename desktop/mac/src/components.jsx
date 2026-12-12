@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   House,
   Compass,
@@ -8,6 +8,9 @@ import {
   GearSix,
   ArrowUpRight,
   CaretRight,
+  CaretDoubleLeft,
+  CaretDoubleRight,
+  DotsThree,
   Users,
   MagnifyingGlass,
   Bell,
@@ -63,10 +66,6 @@ export const labels = {
   calendar: "活动日程",
   messages: "站内私信",
   wall: "校园墙",
-  creativity: "创造类社团",
-  activity: "活动类社团",
-  service: "服务类社团",
-  study: "学术类社团",
   booking: "羽毛球场预约",
   accounts: "账号管理",
   addClub: "添加社团",
@@ -74,6 +73,7 @@ export const labels = {
   suggestions: "建议管理",
   settings: "设置",
 };
+// 社团分类不再占侧栏入口，只在「发现社团」页作为筛选，见 data.js 的 categories。
 export function Action({
   children,
   onClick,
@@ -93,9 +93,49 @@ export function Action({
     </button>
   );
 }
-export function Sidebar({ page, navigate, data }) {
+const PRIMARY_NAV = ["home", "discover", "mine", "calendar", "messages", "wall"];
+// 低频入口只在展开态出现：折叠成图标后一列图标认不出来，也会把侧栏挤满
+const SERVICE_NAV = ["workspace", "booking", "settings"];
+const ADMIN_NAV = ["accounts", "moderation", "suggestions", "addClub"];
+
+export function Sidebar({ page, navigate, data, collapsed = false, onToggle }) {
+  const role = data.user?.role;
+  const visible = (key) => {
+    if (key === "workspace")
+      return ["president", "vice_president", "teacher", "admin"].includes(role);
+    if (["accounts", "moderation", "suggestions"].includes(key))
+      return ["teacher", "admin"].includes(role);
+    if (key === "addClub") return role === "admin";
+    return true;
+  };
+  const item = (key) => {
+    const label = labels[key],
+      Icon = icons[key],
+      count = data.counts?.[key] || 0;
+    return (
+      <button
+        key={key}
+        className={`nav-item ${page === key ? "selected" : ""}`}
+        onClick={() => navigate(key)}
+        aria-current={page === key ? "page" : undefined}
+        aria-label={label}
+        title={label}
+      >
+        <Icon size={18} weight="regular" />
+        <span>{label}</span>
+        {count > 0 && (
+          <b className="badge" aria-label={`${count} 项待处理`}>
+            {count > 99 ? "99+" : count}
+          </b>
+        )}
+      </button>
+    );
+  };
+  const primary = PRIMARY_NAV.filter(visible),
+    services = SERVICE_NAV.filter(visible),
+    admin = ADMIN_NAV.filter(visible);
   return (
-    <aside className="sidebar">
+    <aside className={"sidebar" + (collapsed ? " collapsed" : "")}>
       <div className="school-brand">
         <span className="school-brand-marks">
           <BrandLogo className="sidebar-app-logo" />
@@ -106,47 +146,41 @@ export function Sidebar({ page, navigate, data }) {
         </div>
       </div>
       <nav aria-label="主导航">
-        {Object.entries(labels).map(([key, label]) => {
-          if (
-            key === "workspace" &&
-            !["president", "vice_president", "teacher", "admin"].includes(data.user?.role)
-          )
-            return null;
-          if (
-            ["accounts", "moderation", "suggestions"].includes(key) &&
-            !["teacher", "admin"].includes(data.user?.role)
-          )
-            return null;
-          if (key === "addClub" && data.user?.role !== "admin") return null;
-          const Icon = icons[key];
-          const count = data.counts?.[key] || 0;
-          const group = {
-            home: "校园",
-            creativity: "社团分类",
-            booking: "校园服务",
-            accounts: "管理",
-          }[key];
-          return (
-            <React.Fragment key={key}>
-              {group && <div className="sidebar-label">{group}</div>}
-              <button
-                className={`nav-item ${page === key ? "selected" : ""}`}
-                onClick={() => navigate(key)}
-                aria-current={page === key ? "page" : undefined}
-                title={label}
-              >
-                <Icon size={18} weight="regular" />
-                <span>{label}</span>
-                {count > 0 && (
-                  <b className="badge" aria-label={`${count} 项待处理`}>
-                    {count > 99 ? "99+" : count}
-                  </b>
-                )}
-              </button>
-            </React.Fragment>
-          );
-        })}
+        {collapsed ? (
+          <>
+            {primary.map(item)}
+            <button
+              className="nav-item sidebar-more"
+              onClick={onToggle}
+              aria-label="展开侧栏查看全部工具"
+              title="展开侧栏查看全部工具"
+            >
+              <DotsThree size={18} weight="bold" />
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="sidebar-label">校园</div>
+            {primary.map(item)}
+            {services.length > 0 && <div className="sidebar-label">服务与工具</div>}
+            {services.map(item)}
+            {admin.length > 0 && <div className="sidebar-label">管理</div>}
+            {admin.map(item)}
+          </>
+        )}
       </nav>
+      <div className="sidebar-foot">
+        <button
+          className="sidebar-toggle"
+          onClick={onToggle}
+          aria-label={collapsed ? "展开侧栏" : "折叠侧栏"}
+          title={collapsed ? "展开侧栏" : "折叠侧栏"}
+          aria-expanded={!collapsed}
+        >
+          {collapsed ? <CaretDoubleRight size={16} /> : <CaretDoubleLeft size={16} />}
+          <span>{collapsed ? "展开侧栏" : "折叠侧栏"}</span>
+        </button>
+      </div>
     </aside>
   );
 }

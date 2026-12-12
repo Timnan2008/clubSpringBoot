@@ -177,6 +177,70 @@ button:active:not(:disabled) {
   line-height: 1;
   box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
 }
+/* 折叠成图标模式：只留主导航，低频入口收进「更多」；选中态和未读仍然可见 */
+.sidebar.collapsed {
+  width: 64px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.sidebar.collapsed .school-brand {
+  justify-content: center;
+  margin: 0 auto 16px;
+}
+.sidebar.collapsed .school-brand > div,
+.sidebar.collapsed .sidebar-label,
+.sidebar.collapsed .nav-item > span,
+.sidebar.collapsed .sidebar-toggle > span {
+  display: none;
+}
+.sidebar.collapsed .nav-item {
+  justify-content: center;
+  gap: 0;
+  padding: 9px 0;
+}
+.sidebar.collapsed .nav-item .badge {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  min-width: 0;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  font-size: 0;
+  line-height: 0;
+  border-radius: 50%;
+  background: var(--danger);
+  color: transparent;
+  box-shadow: none;
+}
+.sidebar-foot {
+  margin-top: auto;
+}
+.sidebar-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  margin-top: 8px;
+  border-top: 1px solid var(--edge);
+  background: none;
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale, 1));
+}
+.sidebar-toggle:hover {
+  color: var(--text);
+}
+.sidebar.collapsed .sidebar-toggle {
+  justify-content: center;
+  padding: 12px 0;
+}
+@media (max-width: 1100px) {
+  /* 窄窗口本来就会自动收成图标栏，不再显示折叠按钮，避免出现「已展开但没有文字」的状态 */
+  .sidebar-toggle {
+    display: none;
+  }
+}
 .live-dot {
   display: inline-block;
   flex-shrink: 0;

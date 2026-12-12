@@ -100,7 +100,8 @@ const clubs = [
     }
     await checkHero("light", "home-light");
     assert.equal(await page.locator(".overview-strip,.status-footer,.wall-aside").count(), 0);
-    await nav("服务类社团").click();
+    await nav("发现社团").click();
+    await page.locator(".catalog-filters").getByRole("button", { name: "服务", exact: true }).click();
     // Layout checks don't need the lazy-loaded covers outside the viewport.
     const card = page.locator(".club-card").first();
     await card.waitFor({ state: "visible" });
@@ -219,7 +220,8 @@ const clubs = [
     await checkHero("dark", "home-system-dark");
     await nav("设置").click();
     await button("深色外观").click();
-    await nav("服务类社团").click();
+    await nav("发现社团").click();
+    await page.locator(".catalog-filters").getByRole("button", { name: "服务", exact: true }).click();
     await shot("service-dark");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.locator(".club-card").first().hover();
@@ -254,7 +256,8 @@ const clubs = [
     await nav("首页").click();
     assert.equal(await page.locator(".darkveil-canvas").count(), 0);
     await checkHero("light", "home-light-reduced", true);
-    await nav("服务类社团").click();
+    await nav("发现社团").click();
+    await page.locator(".catalog-filters").getByRole("button", { name: "服务", exact: true }).click();
     for (const width of [1280, 1000]) {
       await app.evaluate(
         ({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setSize(width, 820),

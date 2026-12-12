@@ -34,7 +34,10 @@ function App() {
     [searchOpen, setSearchOpen] = useState(false),
     [toast, setToast] = useState("");
   const [compact, setCompact] = useState(localStorage.getItem("club-compact") === "true"),
-    [reduced, setReduced] = useState(localStorage.getItem("club-reduced") === "true");
+    [reduced, setReduced] = useState(localStorage.getItem("club-reduced") === "true"),
+    [sidebarCollapsed, setSidebarCollapsed] = useState(
+      localStorage.getItem("club-sidebar-collapsed") === "true",
+    );
   useEffect(() => {
     if (data.info.readOnly) setPage("wall");
   }, [data.info.readOnly]);
@@ -74,11 +77,12 @@ function App() {
   useEffect(() => {
     localStorage.setItem("club-compact", compact);
     localStorage.setItem("club-reduced", reduced);
-  }, [compact, reduced]);
+    localStorage.setItem("club-sidebar-collapsed", sidebarCollapsed);
+  }, [compact, reduced, sidebarCollapsed]);
   return (
     <UI.Provider value={ui}>
       <div
-        className={`app platform-${data.info.platform || "darwin"} ${compact ? "compact" : ""} ${reduced ? "reduced" : ""}`}
+        className={`app platform-${data.info.platform || "darwin"} ${compact ? "compact" : ""} ${reduced ? "reduced" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}
       >
         <div className="app-background" aria-hidden="true" />
         <div
@@ -110,7 +114,13 @@ function App() {
           )}
         </div>
         <div className="app-layout">
-          <Sidebar page={page} navigate={navigate} data={data} />
+          <Sidebar
+            page={page}
+            navigate={navigate}
+            data={data}
+            collapsed={sidebarCollapsed}
+            onToggle={() => setSidebarCollapsed((value) => !value)}
+          />
           <div className="workspace">
             <WorkspaceHeader
               data={data}
