@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from "@phosphor-icons/react";
 import { categories, imageURL } from "./data";
+import { recallList, rememberList } from "./browse-memory.mjs";
 import { clubVisualMotif, clubVisualTheme } from "./clubVisualTheme";
 import { ClubConfetti, ClubOrnaments } from "./ClubOrnaments";
 import { Action, Panel, Empty, ClubCard, Modal } from "./components";
@@ -36,9 +37,15 @@ const plain = (value) =>
 export function ClubList({ category = "all", mine = false }) {
   const ui = useUI(),
     { data } = ui;
-  const [query, setQuery] = useState(""),
-    [filter, setFilter] = useState(category);
+  // 记住筛选和关键词：从列表进详情再返回时恢复原来的查看范围
+  const listKey = mine ? "mine" : category === "all" ? "discover" : "";
+  const saved = recallList(listKey);
+  const [query, setQuery] = useState(saved?.query || ""),
+    [filter, setFilter] = useState(category === "all" ? saved?.filter || "all" : category);
   const effective = category === "all" ? filter : category;
+  useEffect(() => {
+    if (listKey) rememberList(listKey, { query, filter: effective });
+  }, [listKey, query, effective]);
   const source = mine
     ? data.mine.map((m) => ({
         ...data.clubs.find((c) => String(c.id) === String(m.id)),
@@ -207,7 +214,7 @@ export function ClubDetail({ club, reducedMotion }) {
   );
   return (
     <>
-      <button className="text-button accent back-button" onClick={() => ui.navigate("discover")}>
+      <button className="text-button accent back-button" onClick={() => ui.backFromClub()}>
         <ArrowLeft size={18} />
         返回社团
       </button>

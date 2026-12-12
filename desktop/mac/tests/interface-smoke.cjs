@@ -9,6 +9,12 @@ const clubs = [
   { id: 2, clubName: "校园志愿服务社", clubClass: "service" },
   { id: 3, clubName: "社区服务社", clubClass: "service" },
   { id: 4, clubName: "合唱社", clubNameEn: "Phonology Choir", clubClass: "creativity" },
+  // 列表要长到可以滚动，才能检查「从列表中部进详情再返回」
+  ...Array.from({ length: 8 }, (_, index) => ({
+    id: 5 + index,
+    clubName: `校园服务社 ${index + 1}`,
+    clubClass: "service",
+  })),
 ].map((club) => ({ ...club, clubItem: "/media/images/WFL-logo.png" }));
 (async () => {
   const app = await electron.launch({
@@ -178,6 +184,38 @@ const clubs = [
     await page.waitForTimeout(650);
     assert.equal(await pixels.getAttribute("aria-pressed"), "false");
     await shot("club-detail");
+    // 从列表中部进详情再返回：筛选、关键词和滚动位置都要回到原处
+    await page.locator(".back-button").click();
+    await page.locator(".club-card").first().waitFor();
+    assert.equal(
+      await page.getByRole("textbox", { name: "按社团名称筛选", exact: true }).inputValue(),
+      "编程",
+    );
+    await page.getByRole("button", { name: "清除筛选", exact: true }).click();
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1000, 720));
+    const middle = await page.locator(".content").evaluate((e) => {
+      e.scrollTop = Math.round((e.scrollHeight - e.clientHeight) / 2);
+      return e.scrollTop;
+    });
+    const middleIndex = await page.evaluate(() => {
+      const box = document.querySelector(".content").getBoundingClientRect();
+      return [...document.querySelectorAll(".club-card")].findIndex((card) => {
+        const rect = card.getBoundingClientRect();
+        return rect.top >= box.top + 8 && rect.bottom <= box.bottom - 8;
+      });
+    });
+    assert.ok(middle > 100 && middleIndex > 0, JSON.stringify({ middle, middleIndex }));
+    await page.locator(".club-card").nth(middleIndex).click();
+    await page.locator(".back-button").click();
+    await page.locator(".club-card").first().waitFor();
+    await page.waitForTimeout(250);
+    const restoredScroll = await page.locator(".content").evaluate((e) => e.scrollTop);
+    assert.ok(
+      Math.abs(restoredScroll - middle) <= 40,
+      JSON.stringify({ middle, restoredScroll, middleIndex }),
+    );
+    await shot("browse-restore");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 940));
     await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
     const search = page.getByRole("dialog", { name: "搜索校园" });
     const searchInput = search.getByRole("combobox");

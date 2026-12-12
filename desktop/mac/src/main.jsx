@@ -9,6 +9,7 @@ import Auth from "./Auth";
 import Home from "./Home";
 import SearchDialog from "./SearchDialog";
 import { setCryptoScope } from "./lib/message-crypto";
+import { forgetList, rememberList, takeListScroll } from "./browse-memory.mjs";
 import { ClubList, ClubDetail, Workspace } from "./ClubPages";
 import { Wall, Messages } from "./SocialPages";
 import { Calendar, Profile, Settings, Booking } from "./PersonalPages";
@@ -29,6 +30,7 @@ function App() {
   const data = useCampus(),
     [page, setPage] = useState("home"),
     [club, setClub] = useState(null),
+    [clubOrigin, setClubOrigin] = useState("discover"),
     [auth, setAuth] = useState(false),
     [modal, setModal] = useState(null),
     [searchOpen, setSearchOpen] = useState(false),
@@ -43,17 +45,43 @@ function App() {
   }, [data.info.readOnly]);
   useEffect(() => setCryptoScope(data.info.server || "production"), [data.info.server]);
   const navigate = (p) => {
+    // 从侧栏等入口主动进入列表时重新开始，不沿用上次的筛选和位置
+    if (p === "discover" || p === "mine") forgetList(p);
     setPage(p);
     setModal(null);
     document.querySelector(".content")?.scrollTo(0, 0);
     void Promise.resolve(data.acknowledge?.(p)).catch(() => {});
   };
   const showClub = (c) => {
+    // 从列表打开详情时记住当前页和滚动位置，返回时恢复
+    const listKey = page === "mine" ? "mine" : page === "discover" ? "discover" : "";
+    if (listKey) {
+      rememberList(listKey, {
+        scroll: document.querySelector(".content")?.scrollTop || 0,
+      });
+      setClubOrigin(page);
+    } else setClubOrigin("home");
     setClub(c);
-    navigate("club");
+    setPage("club");
+    setModal(null);
+    document.querySelector(".content")?.scrollTo(0, 0);
+    void Promise.resolve(data.acknowledge?.("club")).catch(() => {});
+  };
+  const backFromClub = () => {
+    const target = clubOrigin || "discover";
+    const offset =
+      target === "discover" || target === "mine" ? takeListScroll(target) : 0;
+    setClub(null);
+    setPage(target);
+    document.querySelector(".content")?.scrollTo(0, 0);
+    if (offset)
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => document.querySelector(".content")?.scrollTo(0, offset)),
+      );
+    void Promise.resolve(data.acknowledge?.(target)).catch(() => {});
   };
   const login = () => setAuth(true);
-  const ui = { data, navigate, showClub, login, toast: setToast };
+  const ui = { data, navigate, showClub, backFromClub, login, toast: setToast };
   useEffect(() => {
     const f = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
