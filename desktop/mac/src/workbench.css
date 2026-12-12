@@ -355,10 +355,46 @@ textarea {
 .catalog-filters button:hover {
   border-color: var(--edge);
 }
-.catalog-filters > span {
-  margin-left: auto;
-  color: var(--muted);
+/* 当前页的筛选工具：和全局搜索分开放，标题写清楚是筛选 */
+.catalog-tools {
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 14px 18px;
+  margin-bottom: 26px;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+}
+.catalog-tools-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.catalog-tools-head h2 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+.catalog-tools-head .result-count {
+  margin: 0 0 0 auto;
   font-size: 11px;
+}
+.catalog-tools .catalog-search {
+  height: 38px;
+  max-width: 340px;
+  margin-top: 12px;
+  border-radius: 10px;
+  padding: 0 12px;
+  gap: 10px;
+}
+.catalog-tools .catalog-search input {
+  font-size: 12px;
+}
+.catalog-tools .catalog-filters {
+  padding: 12px 0 0;
+  gap: 6px;
+}
+.catalog-tools .catalog-filters button {
+  padding: 7px 12px;
+  font-size: 12px;
 }
 .catalog-grid,
 .home-club-grid {
@@ -511,7 +547,9 @@ textarea {
   line-height: 1.6;
   margin: 0;
 }
-.site-home-title .button {
+.site-home-actions {
+  display: flex;
+  gap: 8px;
   margin-top: 10px;
 }
 .site-home-hero .button {

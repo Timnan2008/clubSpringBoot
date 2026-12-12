@@ -7,7 +7,7 @@ import {
   Users,
   Star,
   CalendarBlank,
-  MagnifyingGlass,
+  ArrowClockwise,
   ShieldCheck,
 } from "@phosphor-icons/react";
 import { categories, imageURL } from "./data";
@@ -71,36 +71,51 @@ export function ClubList({ category = "all", mine = false }) {
         <Gate />
       ) : (
         <>
-          <div className="catalog-search">
-            <MagnifyingGlass size={20} />
-            <input
-              aria-label="搜索社团"
-              placeholder="搜索名称、关键词…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {query && (
-              <button aria-label="清空搜索" onClick={() => setQuery("")}>
-                ×
-              </button>
-            )}
-          </div>
-          <div className="catalog-filters" aria-label="社团类别">
-            {[["all", "全部社团"], ...Object.entries(categories)].map(([key, label]) => (
+          <section className="catalog-tools" aria-label="筛选社团">
+            <div className="catalog-tools-head">
+              <h2>筛选社团</h2>
+              <span className="result-count" role="status">
+                {data.loading ? "加载中…" : `${list.length} 个社团`}
+              </span>
               <button
-                key={key}
-                aria-pressed={effective === key}
-                onClick={() =>
-                  category === "all"
-                    ? setFilter(key)
-                    : ui.navigate(key === "all" ? "discover" : key)
-                }
+                className="text-button"
+                onClick={data.refresh}
+                disabled={data.loading}
+                aria-label="刷新数据"
               >
-                {label.replace("类社团", "")}
+                <ArrowClockwise size={15} />
+                刷新
               </button>
-            ))}
-            <span>{data.loading ? "加载中…" : `${list.length} 个社团`}</span>
-          </div>
+            </div>
+            <div className="catalog-search">
+              <input
+                aria-label="按社团名称筛选"
+                placeholder="按名称筛选…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {query && (
+                <button aria-label="清除筛选" onClick={() => setQuery("")}>
+                  ×
+                </button>
+              )}
+            </div>
+            <div className="catalog-filters" role="group" aria-label="社团类别">
+              {[["all", "全部社团"], ...Object.entries(categories)].map(([key, label]) => (
+                <button
+                  key={key}
+                  aria-pressed={effective === key}
+                  onClick={() =>
+                    category === "all"
+                      ? setFilter(key)
+                      : ui.navigate(key === "all" ? "discover" : key)
+                  }
+                >
+                  {label.replace("类社团", "")}
+                </button>
+              ))}
+            </div>
+          </section>
           {list.length ? (
             <div className="catalog-grid">
               {list.map((c) => (

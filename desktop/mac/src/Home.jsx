@@ -1,6 +1,6 @@
 import DarkVeil from "./site/DarkVeil";
 import { useAppearance } from "./Appearance";
-import { ArrowUpRight, CaretRight, Megaphone } from "@phosphor-icons/react";
+import { ArrowClockwise, ArrowUpRight, CaretRight, Megaphone } from "@phosphor-icons/react";
 import { useUI } from "./ui";
 import {
   Action,
@@ -45,10 +45,16 @@ export default function Home({ onNotice, onNotices, onEvent, reduced }) {
         <div className="site-home-title">
           <h1>校园社团</h1>
           <p>评选、近期活动与常用入口</p>
-          <Action onClick={() => navigate("discover")}>
-            全部社团
-            <ArrowUpRight size={16} />
-          </Action>
+          <div className="site-home-actions">
+            <Action onClick={() => navigate("discover")}>
+              全部社团
+              <ArrowUpRight size={16} />
+            </Action>
+            <Action secondary onClick={data.refresh} disabled={data.loading} aria-label="刷新数据">
+              <ArrowClockwise size={16} className={data.loading ? "spin" : ""} />
+              刷新
+            </Action>
+          </div>
         </div>
       </section>
       <section className="home-focus" aria-label="评选与常用入口">

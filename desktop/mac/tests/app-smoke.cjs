@@ -40,7 +40,11 @@ const assert = require("node:assert/strict"),
       ["服务类社团", "service"],
       ["学术类社团", "study"],
     ]) {
-      await page.getByRole("button", { name, exact: true }).click();
+      await page.getByRole("button", { name: "发现社团", exact: true }).click();
+      await page
+        .locator(".catalog-filters")
+        .getByRole("button", { name: name.replace("类社团", ""), exact: true })
+        .click();
       await page.getByRole("heading", { name, exact: true }).waitFor();
       assert.equal(
         await page.locator(".club-card").count(),
@@ -48,8 +52,9 @@ const assert = require("node:assert/strict"),
       );
     }
     await page.getByRole("button", { name: "发现社团", exact: true }).click();
+    await page.locator(".catalog-filters").getByRole("button", { name: "全部社团", exact: true }).click();
     await page.screenshot({ path: "qa/discover.png" });
-    await page.getByRole("textbox", { name: "搜索社团", exact: true }).fill("编程");
+    await page.getByRole("textbox", { name: "按社团名称筛选", exact: true }).fill("编程");
     assert.equal(await page.locator(".club-card").count(), 1);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.locator(".club-card").click();
@@ -315,7 +320,8 @@ const assert = require("node:assert/strict"),
     await page.getByText("晚上好，测试同学", { exact: false }).count();
     await page.getByRole("button", { name: "刷新数据" }).click();
     await page.getByRole("button", { name: "打开个人资料" }).waitFor();
-    await page.getByRole("button", { name: "学术类社团", exact: true }).click();
+    await page.getByRole("button", { name: "发现社团", exact: true }).click();
+    await page.locator(".catalog-filters").getByRole("button", { name: "学术", exact: true }).click();
     await page.locator(".club-card").first().click();
     await page.getByRole("button", { name: "申请加入", exact: true }).click();
     await page.getByRole("textbox", { name: "想对社团说的话" }).fill("希望一起写代码");

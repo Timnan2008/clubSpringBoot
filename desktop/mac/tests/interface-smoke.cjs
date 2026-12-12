@@ -162,7 +162,7 @@ const clubs = [
       .locator(".catalog-filters")
       .getByRole("button", { name: "全部社团", exact: true })
       .click();
-    await page.getByRole("textbox", { name: "搜索社团", exact: true }).fill("编程");
+    await page.getByRole("textbox", { name: "按社团名称筛选", exact: true }).fill("编程");
     await page.locator(".club-card").focus();
     await page.keyboard.press("Enter");
     await page.locator(".club-hero").waitFor();

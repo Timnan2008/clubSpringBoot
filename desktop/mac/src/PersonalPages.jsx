@@ -8,6 +8,7 @@ import {
   GearSix,
   Racquet,
   UserCircle,
+  ArrowClockwise,
 } from "@phosphor-icons/react";
 import { Action, Empty, Modal, Panel } from "./components";
 import {
@@ -66,6 +67,17 @@ function CalendarInside() {
         <Action onClick={() => setModal({ type: "new" })}>
           <Plus size={18} />
           添加个人日程
+        </Action>
+        <Action
+          secondary
+          onClick={() => {
+            r.reload();
+            ui.data.refresh();
+          }}
+          aria-label="刷新数据"
+        >
+          <ArrowClockwise size={16} />
+          刷新
         </Action>
       </Heading>
       <div className="calendar-toolbar">

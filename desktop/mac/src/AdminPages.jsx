@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Users, Plus, ShieldCheck, ChatTeardropText, Buildings } from "@phosphor-icons/react";
+import { Users, Plus, ShieldCheck, ChatTeardropText, Buildings, ArrowClockwise } from "@phosphor-icons/react";
 import { Panel, Action, Empty, Modal } from "./components";
 import { Heading, Field, Form, ResourceState, useResource, useUI, write } from "./ui";
 import { Gate } from "./ClubPages";
@@ -17,7 +17,12 @@ export function AdminPages({ kind }) {
   }[kind];
   return (
     <>
-      <Heading title={title} detail="查看并处理校园管理事项。" />
+      <Heading title={title} detail="查看并处理校园管理事项。">
+        <Action secondary onClick={data.refresh} disabled={data.loading} aria-label="刷新数据">
+          <ArrowClockwise size={16} className={data.loading ? "spin" : ""} />
+          刷新
+        </Action>
+      </Heading>
       {!data.user ? (
         <Gate />
       ) : !staff || (kind === "addClub" && !admin) ? (

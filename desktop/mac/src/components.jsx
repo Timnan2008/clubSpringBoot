@@ -14,7 +14,6 @@ import {
   Users,
   MagnifyingGlass,
   Bell,
-  ArrowClockwise,
   X,
   SignIn,
   Plus,
@@ -192,15 +191,6 @@ export function WorkspaceHeader({ data, onSearch, navigate }) {
         <MagnifyingGlass size={18} />
         <span>搜索社团、日程或公告</span>
         <kbd>{data.info.platform === "win32" ? "Ctrl K" : "⌘ K"}</kbd>
-      </button>
-      <button
-        className="icon-button"
-        aria-label="刷新数据"
-        title="刷新数据"
-        disabled={data.loading}
-        onClick={data.refresh}
-      >
-        <ArrowClockwise size={20} className={data.loading ? "spin" : ""} />
       </button>
       <button
         className="icon-button notification-trigger"
