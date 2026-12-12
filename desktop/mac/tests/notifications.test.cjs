@@ -33,7 +33,7 @@ test("the messages page takes its tab and peer from the shell so links can targe
   const main = read("main.jsx");
   const openConversation = main.slice(
     main.indexOf("const openConversation"),
-    main.indexOf("const openNotification"),
+    main.indexOf("const openNotification = (item)"),
   );
   assert.match(openConversation, /setMessagesPeer\(account\)/);
   assert.match(openConversation, /setMessagesTab\("chat"\)/);

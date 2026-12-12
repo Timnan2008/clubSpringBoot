@@ -21,7 +21,8 @@ test("returning restores the origin page and the saved scroll", () => {
   assert.match(back, /takeListScroll\(target\)/);
   assert.match(back, /setPage\(target\)/);
   assert.match(back, /scrollTo\(0, offset\)/);
-  assert.match(main, /backFromClub, login, toast/);
+  assert.match(main, /backFromClub,/);
+  assert.match(main, /toast: setToast/);
   // 主动从侧栏进入列表时重新开始
   assert.match(main, /if \(p === "discover" \|\| p === "mine"\) forgetList\(p\)/);
   // 详情页的返回按钮走恢复逻辑，而不是直接跳到发现页
