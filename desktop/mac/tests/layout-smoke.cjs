@@ -175,7 +175,26 @@ async function keys() {
                 { account: peer2, preview: "活动资料好了", unread: 0 },
               ]);
             case "notifications":
-              return ok({ items: [], unread: 0 });
+              return ok({
+                items: [
+                  {
+                    id: "n-message",
+                    type: "message",
+                    actor: peer,
+                    createdAt: "2026-11-18T18:05:00",
+                    unread: true,
+                    url: "/page/messages?with=" + peer.id,
+                  },
+                  {
+                    id: "n-system",
+                    type: "warden",
+                    title: "系统提醒",
+                    createdAt: "2026-11-18T17:00:00",
+                    unread: true,
+                  },
+                ],
+                unread: 2,
+              });
             case "social":
               return ok({ canPost: true });
             case "posts":
@@ -456,6 +475,19 @@ async function keys() {
       fixture.writes.every((key) => key === "keyRecovery"),
       JSON.stringify(fixture.writes),
     );
+    // 铃铛直达通知页签；点通知能到对应内容，没有目标的只展示
+    await nav("首页").click();
+    await button("查看通知").click();
+    await page.locator(".notification-row").first().waitFor();
+    assert.match(await page.locator(".tabs button.active").textContent(), /^通知/);
+    await page.locator(".notification-row.is-link strong").first().click();
+    await page.getByPlaceholder("说点什么…").waitFor();
+    assert.equal(await page.locator(".chat-heading strong").textContent(), "校园伙伴");
+    await button("查看通知").click();
+    await page.locator(".notification-row:not(.is-link)").first().click();
+    await page.waitForTimeout(150);
+    assert.match(await page.locator(".tabs button.active").textContent(), /^通知/);
+    await shot("notifications");
     assert.deepEqual(errors, []);
     fs.writeFileSync(
       path.join(qa, "result.json"),

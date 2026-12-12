@@ -10,6 +10,7 @@ import Home from "./Home";
 import SearchDialog from "./SearchDialog";
 import { setCryptoScope } from "./lib/message-crypto";
 import { forgetList, rememberList, takeListScroll } from "./browse-memory.mjs";
+import { notificationRoute } from "./notification-route.mjs";
 import { ClubList, ClubDetail, Workspace } from "./ClubPages";
 import { Wall, Messages } from "./SocialPages";
 import { Calendar, Profile, Settings, Booking } from "./PersonalPages";
@@ -34,7 +35,10 @@ function App() {
     [auth, setAuth] = useState(false),
     [modal, setModal] = useState(null),
     [searchOpen, setSearchOpen] = useState(false),
-    [toast, setToast] = useState("");
+    [toast, setToast] = useState(""),
+    // 私信页的页签和当前会话放到这里，铃铛和通知才能直达
+    [messagesTab, setMessagesTab] = useState("chat"),
+    [messagesPeer, setMessagesPeer] = useState(null);
   const [compact, setCompact] = useState(localStorage.getItem("club-compact") === "true"),
     [reduced, setReduced] = useState(localStorage.getItem("club-reduced") === "true"),
     [sidebarCollapsed, setSidebarCollapsed] = useState(
@@ -47,6 +51,8 @@ function App() {
   const navigate = (p) => {
     // 从侧栏等入口主动进入列表时重新开始，不沿用上次的筛选和位置
     if (p === "discover" || p === "mine") forgetList(p);
+    // 侧栏进私信默认回到聊天页签
+    if (p === "messages") setMessagesTab("chat");
     setPage(p);
     setModal(null);
     document.querySelector(".content")?.scrollTo(0, 0);
@@ -81,7 +87,43 @@ function App() {
     void Promise.resolve(data.acknowledge?.(target)).catch(() => {});
   };
   const login = () => setAuth(true);
-  const ui = { data, navigate, showClub, backFromClub, login, toast: setToast };
+  const openNotifications = () => {
+    setMessagesTab("notifications");
+    setPage("messages");
+    setModal(null);
+    document.querySelector(".content")?.scrollTo(0, 0);
+  };
+  const openConversation = (account) => {
+    if (!account?.id) return;
+    setMessagesPeer(account);
+    setMessagesTab("chat");
+    setPage("messages");
+    setModal(null);
+    document.querySelector(".content")?.scrollTo(0, 0);
+  };
+  /** 通知直达对应内容；没有目标的通知返回 false（只展示，不跳转）。 */
+  const openNotification = (item) => {
+    const route = notificationRoute(item);
+    if (!route) return false;
+    if (route.peer) openConversation(route.peer);
+    else navigate(route.page);
+    return true;
+  };
+  const ui = {
+    data,
+    navigate,
+    showClub,
+    backFromClub,
+    login,
+    toast: setToast,
+    messagesTab,
+    setMessagesTab,
+    messagesPeer,
+    setMessagesPeer,
+    openNotifications,
+    openConversation,
+    openNotification,
+  };
   useEffect(() => {
     const f = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {

@@ -195,9 +195,7 @@ export function WorkspaceHeader({ data, onSearch, navigate }) {
       <button
         className="icon-button notification-trigger"
         aria-label="查看通知"
-        onClick={() => {
-          navigate("messages");
-        }}
+        onClick={() => ui.openNotifications()}
       >
         <Bell size={21} />
         {data.unread > 0 && <i />}

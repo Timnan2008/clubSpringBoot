@@ -1903,6 +1903,24 @@ button:disabled {
   font-size: calc(11px * var(--font-scale, 1));
   color: var(--muted);
 }
+/* 能定位到内容的通知整行可点；标为已读仍只做自己的事 */
+.notification-row.is-link {
+  cursor: pointer;
+}
+.notification-row.is-link:hover,
+.notification-row.is-link:focus-visible {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.native-row > .notification-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+.notification-go {
+  font-size: calc(11px * var(--font-scale, 1));
+  color: var(--muted);
+}
 .request-row {
   padding: 20px 0;
   border-bottom: 1px solid var(--edge);
