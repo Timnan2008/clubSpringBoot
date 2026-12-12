@@ -58,6 +58,7 @@ async function keys() {
             role: "admin",
             badges: ["male-bestie"],
           },
+          peer2 = { id: peerKey.fingerprint.slice(1) + "b", name: "校园伙伴二", role: "student" },
           vice = {
             name: "测试副社长",
             role: "president",
@@ -169,7 +170,10 @@ async function keys() {
             case "calendar":
               return ok({ events });
             case "inbox":
-              return ok([{ account: peer, preview: "周五见！", unread: 0 }]);
+              return ok([
+                { account: peer, preview: "周五见！", unread: 0 },
+                { account: peer2, preview: "活动资料好了", unread: 0 },
+              ]);
             case "notifications":
               return ok({ items: [], unread: 0 });
             case "social":
@@ -358,6 +362,44 @@ async function keys() {
         checks.push({ theme, width, height, geometry, chat });
       }
     }
+    // 最小窗口 920×680：可以收起会话列表、切换会话，长消息滚动时输入框仍在底部
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(920, 680));
+    await nav("站内私信").click();
+    await page.locator(".conversation").first().click();
+    await page.getByPlaceholder("说点什么…").waitFor();
+    const chatBefore = await page.locator(".chat-main").evaluate((e) => e.getBoundingClientRect().width);
+    const listWidth = await page
+      .locator(".conversation-list")
+      .evaluate((e) => e.getBoundingClientRect().width);
+    await page.getByRole("button", { name: "收起会话列表", exact: true }).click();
+    await page.waitForTimeout(150);
+    const collapsedChat = await page.evaluate(() => {
+      const content = document.querySelector(".content");
+      const box = content.getBoundingClientRect();
+      const compose = document.querySelector(".chat-compose").getBoundingClientRect();
+      const history = document.querySelector(".chat-history");
+      return {
+        listHidden: getComputedStyle(document.querySelector(".conversation-list")).display === "none",
+        chatWidth: Math.round(document.querySelector(".chat-main").getBoundingClientRect().width),
+        composeInside: compose.bottom <= box.bottom + 1 && compose.top >= box.top - 1,
+        scrolls: history.scrollHeight > history.clientHeight,
+        outerScroll: content.scrollHeight > content.clientHeight + 1,
+      };
+    });
+    assert.ok(
+      collapsedChat.listHidden && collapsedChat.chatWidth > chatBefore + listWidth - 4,
+      JSON.stringify({ chatBefore, listWidth, collapsedChat }),
+    );
+    assert.ok(
+      collapsedChat.composeInside && collapsedChat.scrolls && !collapsedChat.outerScroll,
+      JSON.stringify(collapsedChat),
+    );
+    await page.getByRole("button", { name: "展开会话列表", exact: true }).click();
+    await page.waitForFunction(() => document.querySelectorAll(".conversation").length >= 2);
+    await page.locator(".conversation").nth(1).click();
+    await page.locator(".chat-heading").getByText("校园伙伴二", { exact: true }).waitFor();
+    await shot("messages-narrow");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 940));
     await nav("设置").click();
     await button("16号文字").click();
     await fits();

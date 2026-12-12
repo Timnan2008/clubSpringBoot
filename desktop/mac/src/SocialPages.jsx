@@ -12,6 +12,8 @@ import {
   DownloadSimple,
   FileText,
   X,
+  CaretDoubleLeft,
+  CaretDoubleRight,
 } from "@phosphor-icons/react";
 import { Action, Panel, Empty, Modal } from "./components";
 import {
@@ -430,7 +432,9 @@ function MessagesInside() {
   const ui = useUI(),
     [tab, setTab] = useState("chat"),
     [peer, setPeer] = useState(null),
-    [finding, setFinding] = useState(false);
+    [finding, setFinding] = useState(false),
+    // 窄窗时可以把会话列表收起来，把宽度让给聊天区
+    [listHidden, setListHidden] = useState(false);
   return (
     <>
       <Heading title="站内私信">
@@ -453,7 +457,7 @@ function MessagesInside() {
       {tab === "notifications" ? (
         <Notifications />
       ) : (
-        <div className="chat-layout">
+        <div className={"chat-layout" + (listHidden ? " list-collapsed" : "")}>
           <aside className="conversation-list">
             <div className="conversation-label">
               最近联系 <span>{ui.data.inbox.length}</span>
@@ -480,10 +484,26 @@ function MessagesInside() {
             )}
           </aside>
           {peer ? (
-            <Conversation key={ui.data.info.server + ":" + peer.id} peer={peer} />
+            <Conversation
+              key={ui.data.info.server + ":" + peer.id}
+              peer={peer}
+              listHidden={listHidden}
+              onToggleList={() => setListHidden((value) => !value)}
+            />
           ) : (
             <div className="chat-idle">
-              <Empty icon={ChatCircleDots} title="选择一个会话" />
+              <div className="chat-idle-inner">
+                <Empty icon={ChatCircleDots} title="选择一个会话" />
+                {listHidden && (
+                  <Action
+                    secondary
+                    onClick={() => setListHidden(false)}
+                    aria-label="展开会话列表"
+                  >
+                    显示会话列表
+                  </Action>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -540,7 +560,7 @@ function People({ onClose, onSelect }) {
     </Modal>
   );
 }
-function Conversation({ peer }) {
+function Conversation({ peer, listHidden = false, onToggleList }) {
   const ui = useUI(),
     r = useResource("conversation", { peer: peer.id });
   const [keys, setKeys] = useState(null),
@@ -580,6 +600,15 @@ function Conversation({ peer }) {
   return (
     <section className="chat-main">
       <div className="chat-heading">
+        <button
+          className="icon-button list-toggle"
+          aria-label={listHidden ? "展开会话列表" : "收起会话列表"}
+          title={listHidden ? "展开会话列表" : "收起会话列表"}
+          aria-expanded={!listHidden}
+          onClick={onToggleList}
+        >
+          {listHidden ? <CaretDoubleRight size={18} /> : <CaretDoubleLeft size={18} />}
+        </button>
         <span className="avatar">{(peer.name || "同").slice(0, 1)}</span>
         <div>
           <strong>{peer.name}</strong>

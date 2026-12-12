@@ -1192,6 +1192,22 @@ textarea {
   min-height: 0;
   overflow: hidden;
 }
+/* 窄窗收起会话列表：聊天区吃满宽度，输入区仍然固定在聊天区底部 */
+.chat-layout.list-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+.chat-layout.list-collapsed .conversation-list {
+  display: none;
+}
+.chat-idle-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.chat-heading .list-toggle {
+  flex-shrink: 0;
+}
 .message-bubble {
   background: var(--surface-raised);
   border: 0;
