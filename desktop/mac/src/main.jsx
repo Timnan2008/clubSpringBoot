@@ -165,7 +165,7 @@ function App() {
                 aria-label="最小化窗口"
                 onClick={() => window.clubDesktop.windowAction("minimize")}
               >
-                <Minus size={16} />
+                <Minus size={14} />
               </button>
               <button
                 aria-label={maximized ? "还原窗口" : "最大化窗口"}
@@ -178,7 +178,7 @@ function App() {
                 className="window-close"
                 onClick={() => window.clubDesktop.windowAction("close")}
               >
-                <X size={18} />
+                <X size={16} />
               </button>
             </div>
           )}

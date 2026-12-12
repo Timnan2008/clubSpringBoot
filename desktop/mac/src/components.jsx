@@ -35,7 +35,6 @@ import {
 } from "@phosphor-icons/react";
 import { categories, imageURL, eventStatus } from "./data";
 import { useUI } from "./ui";
-import BrandLogo from "./BrandLogo";
 
 export const icons = {
   home: House,
@@ -137,7 +136,13 @@ export function Sidebar({ page, navigate, data, collapsed = false, onToggle }) {
     <aside className={"sidebar" + (collapsed ? " collapsed" : "")}>
       <div className="school-brand">
         <span className="school-brand-marks">
-          <BrandLogo className="sidebar-app-logo" />
+          <img
+            className="sidebar-school-crest"
+            src="../assets/crest.svg"
+            alt="学校校徽"
+            width="34"
+            height="40"
+          />
         </span>
         <div>
           <strong>青浦世外</strong>
@@ -197,7 +202,7 @@ export function WorkspaceHeader({ data, onSearch, navigate }) {
         aria-label="查看通知"
         onClick={() => ui.openNotifications()}
       >
-        <Bell size={21} />
+        <Bell size={18} />
         {data.unread > 0 && <i />}
       </button>
       <button

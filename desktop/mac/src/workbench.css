@@ -43,8 +43,9 @@
   gap: 10px;
 }
 .school-brand img {
-  width: 31px;
-  height: 38px;
+  width: 34px;
+  height: 40px;
+  object-fit: contain;
 }
 .school-brand strong {
   font-size: 17px;
@@ -437,14 +438,14 @@ textarea {
   align-items: center;
   justify-content: center;
   border-radius: 0;
-  background: var(--surface-raised);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
   color: var(--accent-ink);
 }
 .club-cover img,
 .club-cover img[src*="WFL-logo"] {
   width: 100%;
   height: 100%;
-  padding: 20px;
+  padding: 18px;
   object-fit: contain;
   mix-blend-mode: multiply;
 }
@@ -1717,9 +1718,11 @@ textarea {
   gap: 5px;
   flex: 0 0 auto;
 }
-.sidebar-app-logo {
+.sidebar-school-crest {
   width: 34px;
-  height: 34px;
+  height: 40px;
+  object-fit: contain;
+  display: block;
 }
 .auth-brand-marks {
   display: flex;

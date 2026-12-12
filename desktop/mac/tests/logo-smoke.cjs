@@ -8,7 +8,6 @@ const qa = path.join(root, "qa", "unslop");
 const profile = path.join(root, ".local", "logo-qa-profile");
 fs.mkdirSync(qa, { recursive: true });
 fs.mkdirSync(profile, { recursive: true });
-fs.writeFileSync(path.join(profile, "server.json"), JSON.stringify({ server: "local" }));
 
 (async () => {
   const app = await electron.launch({
@@ -25,48 +24,80 @@ fs.writeFileSync(path.join(profile, "server.json"), JSON.stringify({ server: "lo
   try {
     const page = await app.firstWindow();
     page.on("pageerror", (error) => errors.push(error.message));
-    await page.locator(".home-app-logo").waitFor({ timeout: 30000 });
-    await page.evaluate(() => window.clubDesktop.resetAppearance());
+    // 不依赖本地后端：只给品牌检查需要的固定数据
+    await app.evaluate(({ ipcMain }) => {
+      const ok = (data) => ({ ok: true, data });
+      ipcMain.removeHandler("club:read");
+      ipcMain.removeHandler("club:write");
+      ipcMain.handle("club:read", (_e, key) => {
+        if (key === "me") return { ok: false, auth: true };
+        if (key === "clubs")
+          return ok([
+            {
+              id: 1,
+              clubName: "示例社团",
+              clubClass: "service",
+              clubItem: "/media/images/WFL-logo.png",
+            },
+          ]);
+        if (key === "calendar") return ok({ events: [] });
+        if (key === "notifications") return ok({ items: [], unread: 0 });
+        return ok([]);
+      });
+      ipcMain.handle("club:write", () => ok({}));
+    });
     await page.reload();
-    await page.locator(".home-app-logo").waitFor({ timeout: 30000 });
-    await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
+    await page.locator(".club-card").first().waitFor({ timeout: 60000 });
+
+    const setTheme = async (mode) => {
+      await page.evaluate((value) => window.clubDesktop.saveAppearance({ mode: value, accent: "#796094" }), mode);
+      await page.reload();
+      await page.locator(".club-card").first().waitFor({ timeout: 60000 });
+      await page.waitForFunction((value) => document.documentElement.dataset.theme === value, mode);
+    };
 
     const checkTheme = async (theme) => {
       const selected = theme === "dark" ? ".brand-logo-dark" : ".brand-logo-light";
       const hidden = theme === "dark" ? ".brand-logo-light" : ".brand-logo-dark";
+      await page.getByRole("button", { name: "登录", exact: true }).first().click();
+      await page.getByRole("dialog").waitFor();
+      await page.locator(".auth-app-logo").waitFor();
       assert.equal(
-        await page.locator(".sidebar-app-logo " + selected).evaluate((node) => getComputedStyle(node).opacity),
+        await page.locator(".auth-app-logo " + selected).evaluate((node) => getComputedStyle(node).opacity),
         "1",
       );
       assert.equal(
-        await page.locator(".sidebar-app-logo " + hidden).evaluate((node) => getComputedStyle(node).opacity),
+        await page.locator(".auth-app-logo " + hidden).evaluate((node) => getComputedStyle(node).opacity),
         "0",
       );
-      assert.ok((await page.locator("#app-favicon").getAttribute("href")).startsWith("data:image/svg+xml"));
-      assert.equal(await page.locator(".school-crest").count(), 1);
+      assert.equal(await page.locator(".auth-school-crest").count(), 1);
+      await page.getByRole("button", { name: "关闭", exact: true }).first().click();
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      assert.ok(
+        (await page.locator("#app-favicon").getAttribute("href")).startsWith("data:image/svg+xml"),
+      );
+      // 侧栏固定显示透明校徽，不再有浅色主题的白底方章
+      assert.equal(await page.locator(".sidebar-school-crest").count(), 1);
+      assert.equal(await page.locator(".sidebar-app-logo").count(), 0);
     };
 
+    await setTheme("light");
     await checkTheme("light");
     await page.screenshot({ path: path.join(qa, "logo-light-home.png"), scale: "css" });
-    await page.getByRole("button", { name: "登录", exact: true }).click();
+    await page.getByRole("button", { name: "登录", exact: true }).first().click();
     await page.getByRole("dialog").waitFor();
-    await page.locator(".auth-app-logo").waitFor();
     await page.screenshot({ path: path.join(qa, "logo-light-login.png"), scale: "css" });
-    await page.getByRole("button", { name: "关闭", exact: true }).click();
+    await page.getByRole("button", { name: "关闭", exact: true }).first().click();
 
-    await page.locator("nav").getByRole("button", { name: "设置", exact: true }).click();
-    await page.getByRole("button", { name: "深色外观", exact: true }).click();
-    await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
-    await page.locator("nav").getByRole("button", { name: "首页", exact: true }).click();
-    await page.locator(".home-app-logo").waitFor();
+    await setTheme("dark");
     await checkTheme("dark");
     await page.screenshot({ path: path.join(qa, "logo-dark-home.png"), scale: "css" });
-    await page.getByRole("button", { name: "登录", exact: true }).click();
+    await page.getByRole("button", { name: "登录", exact: true }).first().click();
     await page.getByRole("dialog").waitFor();
     await page.screenshot({ path: path.join(qa, "logo-dark-login.png"), scale: "css" });
 
     assert.deepEqual(errors, []);
-    console.log("PASS: light/dark logo switching, title bar, sidebar, home, login and favicon.");
+    console.log("PASS: 浅深主题下品牌 logo 切换、侧栏校徽、登录页校徽与 favicon。");
   } finally {
     await app.close();
   }

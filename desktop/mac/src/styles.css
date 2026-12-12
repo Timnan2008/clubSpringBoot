@@ -269,8 +269,8 @@ button:active:not(:disabled) {
   border: 1px solid var(--edge);
 }
 .avatar.small {
-  width: 29px;
-  height: 29px;
+  width: 28px;
+  height: 28px;
   font-size: calc(11px * var(--font-scale, 1));
 }
 .workspace {
@@ -314,7 +314,9 @@ button:active:not(:disabled) {
   padding: 2px 4px;
 }
 .icon-button {
-  padding: 7px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -630,7 +632,7 @@ h1 {
 .club-cover {
   height: 101px;
   position: relative;
-  background: radial-gradient(ellipse at 60% 30%, var(--accent), var(--surface));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -639,11 +641,8 @@ h1 {
 .club-cover img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-}
-.club-cover img[src*="WFL-logo"] {
+  padding: 18px;
   object-fit: contain;
-  padding: 12px;
 }
 .featured-star {
   position: absolute;
@@ -1781,7 +1780,7 @@ button:disabled {
 .club-emblem img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 .club-hero-copy {
   flex: 1;
