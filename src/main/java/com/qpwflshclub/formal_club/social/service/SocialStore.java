@@ -590,9 +590,32 @@ public class SocialStore {
     }
 
     public synchronized void markRead(String recipient, String sender) throws IOException {
+        markRead(recipient, sender, "");
+    }
+
+    /**
+     * 把「sender 发给 recipient」的消息标成已读，返回这次真正改动的条数。
+     *
+     * upTo 是收件人这次已经看到的最后一条消息 id：只清到这一条为止。
+     * 打开会话之后才到达的新消息不能被一起清掉，否则未读角标会提前归零，
+     * 发信方也会误以为对方看过了。upTo 为空表示全部已读（旧调用方的行为）。
+     * 找不到这条消息时退回全部已读，避免游标失效后角标永远清不掉。
+     */
+    public synchronized int markRead(String recipient, String sender, String upTo)
+        throws IOException {
         Data d = read();
+        int last = d.messages().size() - 1;
+        if (upTo != null && !upTo.isBlank()) {
+            int found = -1;
+            for (int i = 0; i <= last; i++) if (d.messages().get(i).id().equals(upTo)) {
+                found = i;
+                break;
+            }
+            if (found >= 0) last = found;
+        }
+        int marked = 0;
         boolean changed = false;
-        for (int i = 0; i < d.messages().size(); i++) {
+        for (int i = 0; i <= last; i++) {
             Message m = d.messages().get(i);
             if (m.recipient().equals(recipient) && m.sender().equals(sender) && !m.read()) {
                 d.messages().set(
@@ -607,10 +630,23 @@ public class SocialStore {
                         m.recalled()
                     )
                 );
+                marked++;
                 changed = true;
             }
         }
         if (changed) save(d);
+        return marked;
+    }
+
+    /** 某个会话里对方发来、我还没读的条数：与 /inbox 的 unread 口径一致。 */
+    public synchronized long unread(String recipient, String sender) throws IOException {
+        return read()
+            .messages()
+            .stream()
+            .filter(m ->
+                m.recipient().equals(recipient) && m.sender().equals(sender) && !m.read()
+            )
+            .count();
     }
 
     public synchronized void recall(String id, String sender, String peer) throws IOException {

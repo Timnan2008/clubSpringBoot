@@ -989,12 +989,27 @@ public class SocialController {
         return Map.of("ok", true);
     }
 
+    /**
+     * 打开会话上报已读。upTo 是这次真正看到的最后一条消息 id，
+     * 只清到它为止：上报请求在路上时新到的消息仍然保持未读，不会被误清。
+     * 返回这次清掉的条数和剩余未读，前端以服务端结果为准刷新角标。
+     */
+    public record ReadInput(String upTo) {}
+
     @PostMapping("/conversations/{peer}/read")
-    public Map<String, Boolean> read(@PathVariable String peer, HttpServletRequest request)
-        throws IOException {
+    public Map<String, Object> read(
+        @PathVariable String peer,
+        @RequestBody(required = false) ReadInput body,
+        HttpServletRequest request
+    ) throws IOException {
         String me = key(current(request, true));
-        store.markRead(me, peer);
-        return Map.of("ok", true);
+        int marked = store.markRead(me, peer, body == null ? "" : body.upTo());
+        return Map.of("ok", true, "marked", marked, "unread", store.unread(me, peer));
+    }
+
+    /** 不带游标的旧调用路径：等价于「这个小会话全部已读」。 */
+    public Map<String, Object> read(String peer, HttpServletRequest request) throws IOException {
+        return read(peer, null, request);
     }
 
     @PostMapping("/invitations")
