@@ -1,15 +1,32 @@
-import React from "react";
 import DarkVeil from "./site/DarkVeil";
 import { useAppearance } from "./Appearance";
 import { ArrowUpRight, CaretRight, Megaphone } from "@phosphor-icons/react";
 import { useUI } from "./ui";
-import { Action, ClubCard, AnnouncementList, Timeline, Empty } from "./components";
+import {
+  Action,
+  ClubCard,
+  AnnouncementList,
+  Timeline,
+  Empty,
+  icons,
+  labels,
+} from "./components";
+
+// 第一屏的顺序：评选、近期活动、常用入口；其余内容往后放
+const SHORTCUTS = ["discover", "mine", "calendar", "messages"];
 
 export default function Home({ onNotice, onNotices, onEvent, reduced }) {
-  const { data, navigate, showClub } = useUI();
+  const { data, navigate, showClub, toast } = useUI();
   const { value, theme } = useAppearance();
   const featured = data.clubs.filter((c) => c.greatClub).slice(0, 6);
   const recommended = featured.length ? featured : data.clubs.slice(0, 6);
+  const openExhibition = async () => {
+    try {
+      await window.clubDesktop.openCampusPage("/page/club-exhibition");
+    } catch {
+      toast("评选页暂时打不开，请稍后再试");
+    }
+  };
   return (
     <div className="site-home">
       <section className="site-home-hero">
@@ -25,27 +42,46 @@ export default function Home({ onNotice, onNotices, onEvent, reduced }) {
             />
           )}
         </div>
-        <small>QPWFLHS CLUBS</small>
-        <h1>让热爱，成为校园日常</h1>
-        <p>加入喜欢的社团，遇见同频的伙伴，一起创造课堂之外的精彩。</p>
-        <Action onClick={() => navigate("discover")}>
-          浏览全部社团
-          <ArrowUpRight size={18} />
-        </Action>
+        <div className="site-home-title">
+          <h1>校园社团</h1>
+          <p>评选、近期活动与常用入口</p>
+          <Action onClick={() => navigate("discover")}>
+            全部社团
+            <ArrowUpRight size={16} />
+          </Action>
+        </div>
       </section>
-      {!!data.notices.length && (
-        <section className="site-home-notices">
+      <section className="home-focus" aria-label="评选与常用入口">
+        <article className="home-award">
+          <h2>优秀社长评选</h2>
+          <p>评选开放时可在网页版提交与投票。</p>
+          <Action secondary onClick={openExhibition}>
+            打开评选页
+            <ArrowUpRight size={16} />
+          </Action>
+        </article>
+        <nav className="home-shortcuts" aria-label="常用入口">
+          {SHORTCUTS.map((key) => {
+            const Icon = icons[key];
+            return (
+              <button key={key} onClick={() => navigate(key)}>
+                <span>{labels[key]}</span>
+                <Icon size={18} weight="regular" />
+              </button>
+            );
+          })}
+        </nav>
+      </section>
+      {data.user && data.events.length > 0 && (
+        <section className="site-home-events">
           <div className="section-heading">
-            <h2>
-              <Megaphone size={21} />
-              公告栏
-            </h2>
-            <button className="text-button" onClick={onNotices}>
-              全部公告
+            <h2>近期活动</h2>
+            <button className="text-button" onClick={() => navigate("calendar")}>
+              我的日历
               <CaretRight size={14} />
             </button>
           </div>
-          <AnnouncementList items={data.notices} onOpen={onNotice} loading={data.loading} />
+          <Timeline events={data.events} user={data.user} onOpen={onEvent} />
         </section>
       )}
       <section className="site-home-clubs">
@@ -66,16 +102,19 @@ export default function Home({ onNotice, onNotices, onEvent, reduced }) {
           <Empty title={data.loading ? "正在加载社团…" : "暂无社团"} />
         )}
       </section>
-      {data.user && data.events.length > 0 && (
-        <section className="site-home-events">
+      {!!data.notices.length && (
+        <section className="site-home-notices">
           <div className="section-heading">
-            <h2>近期日程</h2>
-            <button className="text-button" onClick={() => navigate("calendar")}>
-              我的日历
+            <h2>
+              <Megaphone size={21} />
+              公告栏
+            </h2>
+            <button className="text-button" onClick={onNotices}>
+              全部公告
               <CaretRight size={14} />
             </button>
           </div>
-          <Timeline events={data.events} user={data.user} onOpen={onEvent} />
+          <AnnouncementList items={data.notices} onOpen={onNotice} loading={data.loading} />
         </section>
       )}
     </div>

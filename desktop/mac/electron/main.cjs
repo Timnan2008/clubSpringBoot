@@ -8,11 +8,12 @@ const {
   nativeImage,
   nativeTheme,
   screen,
+  shell,
 } = require("electron");
 const path = require("node:path"),
   fs = require("node:fs");
 const { pathToFileURL } = require("node:url");
-const { PRODUCTION, LOCAL } = require("./policy.cjs");
+const { PRODUCTION, LOCAL, campusPage } = require("./policy.cjs");
 const { createClient } = require("./client.cjs");
 const { createCampusTransport } = require("./transport.cjs");
 const { createAppearanceStore } = require("./appearance.cjs");
@@ -233,6 +234,11 @@ app.whenReady().then(() => {
     return mainWindow.isMaximized();
   });
   nativeTheme.themeSource = appearance.read().mode;
+  ipcMain.handle("club:open-campus-page", async (e, route) => {
+    trusted(e);
+    await shell.openExternal(base() + campusPage(route));
+    return true;
+  });
   ipcMain.handle("club:read", (e, key, input) => {
     trusted(e);
     return client.read(key, input);

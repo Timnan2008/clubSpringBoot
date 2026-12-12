@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { resourcePath, mutation } = require("../electron/policy.cjs");
+const { resourcePath, mutation, campusPage } = require("../electron/policy.cjs");
 const { createClient } = require("../electron/client.cjs");
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -24,6 +24,19 @@ test("IPC accepts only fixed campus data and operation names", () => {
     mutation("join", { id: 1, body: { note: "hello" } }).route,
     "/api/campus-social/clubs/1/join",
   );
+});
+test("only whitelisted campus pages open in the system browser", () => {
+  assert.equal(campusPage("/page/club-exhibition"), "/page/club-exhibition");
+  for (const bad of [
+    null,
+    undefined,
+    "https://attacker.test",
+    "/api/club/all",
+    "/page/club-exhibition?next=https://attacker.test",
+    "/page/club-exhibition/../../user/all",
+    "../page/club-exhibition",
+  ])
+    assert.throws(() => campusPage(bad), `accepted ${bad}`);
 });
 test("calendar queries are valid, bounded dates", () => {
   for (const a of [

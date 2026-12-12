@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld(
     resetAppearance: () => ipcRenderer.invoke("club:appearance-reset"),
     pickBackground: () => ipcRenderer.invoke("club:background-pick"),
     windowAction: (command) => ipcRenderer.invoke("club:window", command),
+    openCampusPage: (route) => ipcRenderer.invoke("club:open-campus-page", route),
     onSearchRequested: (callback) => {
       const handler = () => callback();
       ipcRenderer.on("club:search-requested", handler);

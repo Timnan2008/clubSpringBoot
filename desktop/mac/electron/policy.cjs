@@ -1,5 +1,11 @@
 const PRODUCTION = "https://qpwflhsclub.com";
 const LOCAL = "http://127.0.0.1:8088";
+// 桌面端只允许在系统浏览器打开这些固定的校园网页（例如网页版的优秀社长评选）
+const campusPages = new Set(["/page/club-exhibition"]);
+const campusPage = (route) => {
+  if (typeof route !== "string" || !campusPages.has(route)) throw Error("无效的校园页面");
+  return route;
+};
 const fixed = {
   clubs: "/api/club/all",
   me: "/api/campus-social/me",
@@ -240,4 +246,4 @@ function mutation(key, a = {}) {
   if (JSON.stringify(body).length > 150000) throw Error("内容太长");
   return { route, method, body, csrf };
 }
-module.exports = { PRODUCTION, LOCAL, resourcePath, mutation };
+module.exports = { PRODUCTION, LOCAL, resourcePath, mutation, campusPage };

@@ -100,6 +100,25 @@ const clubs = [
     }
     await checkHero("light", "home-light");
     assert.equal(await page.locator(".overview-strip,.status-footer,.wall-aside").count(), 0);
+    // 最小窗口 920×680：首屏必须能看到评选入口和至少一个常用入口
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(920, 680));
+    await nav("首页").click();
+    await page.locator(".home-award").waitFor();
+    const firstScreen = await page.evaluate(() => {
+      const content = document.querySelector(".content").getBoundingClientRect();
+      const box = (selector) => document.querySelector(selector)?.getBoundingClientRect();
+      const inside = (rect) =>
+        !!rect && rect.top >= content.top - 1 && rect.bottom <= content.bottom + 1;
+      return {
+        award: inside(box(".home-award .button")),
+        shortcut: inside(box(".home-shortcuts button")),
+        hero: Math.round(box(".site-home-hero").height),
+      };
+    });
+    assert.ok(firstScreen.award && firstScreen.shortcut, JSON.stringify(firstScreen));
+    assert.ok(firstScreen.hero <= 170, JSON.stringify(firstScreen));
+    await shot("home-min-window");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 940));
     await nav("发现社团").click();
     await page.locator(".catalog-filters").getByRole("button", { name: "服务", exact: true }).click();
     // Layout checks don't need the lazy-loaded covers outside the viewport.
