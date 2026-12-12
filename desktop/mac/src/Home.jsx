@@ -1,3 +1,4 @@
+import React from "react";
 import DarkVeil from "./site/DarkVeil";
 import { useAppearance } from "./Appearance";
 import { ArrowClockwise, ArrowUpRight, CaretRight, Megaphone } from "@phosphor-icons/react";

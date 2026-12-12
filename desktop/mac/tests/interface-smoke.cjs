@@ -29,7 +29,7 @@ const clubs = [
   const page = await app.firstWindow(),
     errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const nav = (name) => page.locator("nav").getByRole("button", { name, exact: true }),
+  const nav = (name) => page.locator(".sidebar nav").getByRole("button", { name, exact: true }),
     button = (name) => page.getByRole("button", { name, exact: true });
   const shot = async (name) => {
     await page.waitForTimeout(300);

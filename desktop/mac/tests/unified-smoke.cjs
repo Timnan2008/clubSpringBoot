@@ -24,7 +24,7 @@ const launch = () =>
   const bind = () => page.on("pageerror", (e) => errors.push(e.message));
   bind();
   const button = (name) => page.getByRole("button", { name, exact: true });
-  const nav = (name) => page.locator("nav").getByRole("button", { name, exact: true });
+  const nav = (name) => page.locator(".sidebar nav").getByRole("button", { name, exact: true });
   const shot = async (name) => {
     await page.waitForTimeout(350);
     await page.screenshot({ path: path.join(qa, name + ".png"), scale: "css" });
