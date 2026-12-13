@@ -1074,9 +1074,91 @@ textarea {
   border-top: 1px solid var(--edge);
   padding-top: 16px;
 }
-.club-detail-panel .club-video {
+.club-detail-panel .club-film {
+  max-width: 640px;
+  margin: 16px 0 0;
+}
+.club-film-frame {
+  position: relative;
   display: block;
-  margin-top: 16px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: #121318;
+}
+.club-film-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #121318;
+  pointer-events: none;
+}
+.club-film-fallback {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
+}
+.club-film-open {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+}
+.club-film-open-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid #ffffff2b;
+  border-radius: 999px;
+  background: #0c0d0fc7;
+  font-size: calc(13px * var(--font-scale, 1));
+}
+.club-film-open:hover .club-film-open-pill {
+  background: #0c0d0ff0;
+}
+.club-film-open:focus-visible {
+  outline: 2px solid var(--accent-border);
+  outline-offset: -2px;
+}
+.club-film-open:disabled {
+  cursor: wait;
+}
+.club-film figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale, 1));
+}
+.club-film figcaption strong {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.club-film-status {
+  margin-top: 6px;
+  color: var(--success);
+  font-size: calc(11px * var(--font-scale, 1));
+}
+.club-film-error {
+  margin-top: 6px;
+  color: var(--danger);
+  font-size: calc(11px * var(--font-scale, 1));
 }
 .club-detail-panel .info-list {
   grid-template-columns: minmax(0, auto) minmax(0, 1fr);

@@ -1883,12 +1883,6 @@ button:disabled {
   margin: 0;
   overflow-wrap: anywhere;
 }
-.club-video {
-  width: 100%;
-  max-height: 350px;
-  background: var(--bg);
-  border-radius: 8px;
-}
 .leader-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

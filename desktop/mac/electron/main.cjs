@@ -13,10 +13,22 @@ const {
 const path = require("node:path"),
   fs = require("node:fs");
 const { pathToFileURL } = require("node:url");
-const { PRODUCTION, LOCAL, campusPage } = require("./policy.cjs");
+const {
+  PRODUCTION,
+  LOCAL,
+  campusPage,
+  videoSource,
+  videoTitle,
+  playerRatio,
+  playerSize,
+  playerPosition,
+  clampPlayerPosition,
+} = require("./policy.cjs");
 const { createClient } = require("./client.cjs");
 const { createCampusTransport } = require("./transport.cjs");
 const { createAppearanceStore } = require("./appearance.cjs");
+// 作品视频由用户点「小窗播放」触发；桌面端没有其他自动播放的媒体。
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 const previewArg = process.argv.find((arg) => arg.startsWith("--club-preview="));
 const previewRole = previewArg?.split("=")[1];
 const preview = Boolean(previewArg);
@@ -49,6 +61,9 @@ app.on("second-instance", () => {
   mainWindow.focus();
 });
 let mainWindow,
+  playerWindow,
+  playerReady = false,
+  playerSource = null,
   serverName = "production";
 const base = () => (serverName === "local" ? LOCAL : PRODUCTION);
 // The original Windows client used the default session. Keep its campus login cookies.
@@ -58,6 +73,7 @@ const remoteSession = () =>
     : session.fromPartition(`persist:club-${serverName}`);
 const indexPath = path.join(__dirname, "..", "dist", "index.html");
 const localURL = pathToFileURL(indexPath).href;
+const playerURL = pathToFileURL(path.join(__dirname, "..", "dist", "player.html")).href;
 const cloudFrameURL = new URL("cloud-field-frame.html", localURL).href;
 const client = preview
   ? require("./preview.cjs").createPreviewClient(previewRole)
@@ -74,6 +90,111 @@ function trusted(event) {
 function notify() {
   if (mainWindow && !mainWindow.isDestroyed())
     mainWindow.webContents.send("club:session-changed");
+}
+// 作品视频独立小窗：与主窗口分离、共用校园会话；关闭窗口即销毁播放器和声音。
+function playerState(open) {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
+  try {
+    mainWindow.webContents.send("club:video-state", {
+      open,
+      src: open ? playerSource?.src || "" : "",
+      title: open ? playerSource?.title || "" : "",
+    });
+  } catch {}
+}
+function playerTrusted(event) {
+  if (
+    !playerWindow ||
+    playerWindow.isDestroyed() ||
+    event.sender !== playerWindow.webContents ||
+    event.senderFrame !== playerWindow.webContents.mainFrame ||
+    event.senderFrame.url !== playerURL
+  )
+    throw Error("请求来源不受信任");
+}
+function closePlayer() {
+  if (playerWindow && !playerWindow.isDestroyed()) playerWindow.close();
+}
+function applyPlayerRatio(value) {
+  if (!playerWindow || playerWindow.isDestroyed()) return null;
+  const ratio = playerRatio(value);
+  const display = screen.getDisplayMatching(playerWindow.getBounds());
+  const size = playerSize(ratio, display.workAreaSize);
+  playerWindow.setContentSize(size.width, size.height);
+  playerWindow.setAspectRatio(ratio);
+  const [x, y] = playerWindow.getPosition();
+  const next = clampPlayerPosition({ x, y }, size, display.workArea);
+  playerWindow.setPosition(next.x, next.y);
+  return size;
+}
+function createPlayerWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) throw Error("主窗口不可用");
+  const display = screen.getDisplayMatching(mainWindow.getBounds());
+  const size = playerSize(16 / 9, display.workAreaSize);
+  const position = playerPosition(mainWindow.getBounds(), size, display.workArea);
+  playerWindow = new BrowserWindow({
+    ...position,
+    width: size.width,
+    height: size.height,
+    useContentSize: true,
+    minWidth: 220,
+    minHeight: 124,
+    title: `${playerSource?.title || "社团作品"} · 作品播放`,
+    frame: false,
+    hasShadow: true,
+    resizable: true,
+    minimizable: true,
+    maximizable: false,
+    fullscreenable: false,
+    autoHideMenuBar: true,
+    backgroundColor: "#000000",
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, "player-preload.cjs"),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webviewTag: false,
+      session: remoteSession(),
+    },
+  });
+  // 无边框窗口的内容区就是窗口本身，画面比例可以精确锁定。
+  playerWindow.setContentSize(size.width, size.height);
+  playerWindow.setAspectRatio(16 / 9);
+  playerWindow.webContents.on("will-navigate", (event) => event.preventDefault());
+  playerWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  playerWindow.once("ready-to-show", () => {
+    if (playerWindow && !playerWindow.isDestroyed()) playerWindow.show();
+  });
+  playerWindow.on("closed", () => {
+    playerWindow = null;
+    playerReady = false;
+    playerSource = null;
+    playerState(false);
+  });
+  playerWindow.loadFile(path.join(__dirname, "..", "dist", "player.html")).catch(() => {
+    if (playerWindow && !playerWindow.isDestroyed()) playerWindow.close();
+  });
+}
+function openVideo(input) {
+  if (preview) return { ok: false, message: "只读预览不连接校园服务，视频暂不可播放" };
+  let src, title;
+  try {
+    src = videoSource(input?.src, base());
+    title = videoTitle(input?.title);
+  } catch (error) {
+    return { ok: false, message: error.message || "无法播放这段视频" };
+  }
+  playerSource = { src, title };
+  if (playerWindow && !playerWindow.isDestroyed()) {
+    playerWindow.setTitle(`${title} · 作品播放`);
+    if (playerReady) playerWindow.webContents.send("club:player-source", playerSource);
+    if (playerWindow.isMinimized()) playerWindow.restore();
+    playerWindow.show();
+    playerWindow.focus();
+  } else createPlayerWindow();
+  playerState(true);
+  return { ok: true };
 }
 function createWindow() {
   let state = {};
@@ -133,6 +254,7 @@ function createWindow() {
   mainWindow.on("maximize", () => mainWindow.webContents.send("club:window-state", true));
   mainWindow.on("unmaximize", () => mainWindow.webContents.send("club:window-state", false));
   mainWindow.on("close", () => {
+    closePlayer();
     const bounds = mainWindow.isMaximized()
       ? mainWindow.getNormalBounds()
       : mainWindow.getBounds();
@@ -239,6 +361,38 @@ app.whenReady().then(() => {
     await shell.openExternal(base() + campusPage(route));
     return true;
   });
+  ipcMain.handle("club:video-open", (e, input) => {
+    trusted(e);
+    return openVideo(input);
+  });
+  ipcMain.handle("club:video-state-get", (e) => {
+    trusted(e);
+    const open = Boolean(playerWindow && !playerWindow.isDestroyed());
+    return {
+      open,
+      src: open ? playerSource?.src || "" : "",
+      title: open ? playerSource?.title || "" : "",
+    };
+  });
+  ipcMain.handle("club:player-ready", (e) => {
+    playerTrusted(e);
+    playerReady = true;
+    return playerSource;
+  });
+  ipcMain.handle("club:player-ratio", (e, ratio) => {
+    playerTrusted(e);
+    return applyPlayerRatio(ratio);
+  });
+  ipcMain.handle("club:player-close", (e) => {
+    playerTrusted(e);
+    closePlayer();
+    return true;
+  });
+  ipcMain.handle("club:player-minimize", (e) => {
+    playerTrusted(e);
+    if (playerWindow && !playerWindow.isDestroyed()) playerWindow.minimize();
+    return true;
+  });
   ipcMain.handle("club:read", (e, key, input) => {
     trusted(e);
     return client.read(key, input);
@@ -257,6 +411,7 @@ app.whenReady().then(() => {
     trusted(e);
     if (preview) throw Error("只读预览不能切换到校园服务");
     if (!["local", "production"].includes(value)) throw Error("无效服务器");
+    closePlayer();
     client.invalidate();
     serverName = value;
     fs.mkdirSync(app.getPath("userData"), { recursive: true });
@@ -311,6 +466,7 @@ app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+app.on("before-quit", closePlayer);
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
