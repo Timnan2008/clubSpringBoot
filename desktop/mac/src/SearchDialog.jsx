@@ -142,6 +142,7 @@ export default function SearchDialog({ data, onClose, onClub, onDetail }) {
   const inputRef = useRef(null);
   const listRef = useRef(null);
   const listId = useId();
+  const hintId = `${listId}-hints`;
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState("all");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -182,20 +183,37 @@ export default function SearchDialog({ data, onClose, onClub, onDetail }) {
   }
 
   function handleKeys(event) {
-    if (event.nativeEvent.isComposing || event.keyCode === 229 || selectedIndex < 0) return;
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    // Esc 在搜索里就是“返回”：关掉搜索，焦点回到打开它的按钮
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onClose();
+      return;
+    }
+    if (selectedIndex < 0 || !results.length) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const direction = event.key === "ArrowDown" ? 1 : -1;
       setActiveIndex((selectedIndex + direction + results.length) % results.length);
+      return;
     }
     if (event.key === "Enter") {
+      // 焦点在按钮（范围切换、清空）上时让按钮自己响应，避免同时打开结果
+      if (event.target instanceof HTMLElement && event.target.tagName === "BUTTON") return;
       event.preventDefault();
       openResult(results[selectedIndex]);
     }
   }
 
   return (
-    <Modal title="搜索校园" onClose={onClose} className="search-dialog" initialFocusRef={inputRef}>
+    <Modal
+      title="搜索校园"
+      onClose={onClose}
+      className="search-dialog"
+      initialFocusRef={inputRef}
+      returnFocus={() => document.querySelector("[data-search-trigger]")}
+    >
+      <div className="search-shell" onKeyDown={handleKeys}>
       <span className="search-heading-ornament" aria-hidden="true">
         <Sparkle weight="fill" />
         <Sparkle weight="duotone" />
@@ -210,11 +228,12 @@ export default function SearchDialog({ data, onClose, onClub, onDetail }) {
           aria-expanded={results.length > 0}
           aria-controls={results.length > 0 ? listId : undefined}
           aria-activedescendant={selectedIndex >= 0 ? `${listId}-${selectedIndex}` : undefined}
+          aria-describedby={hintId}
+          aria-keyshortcuts="ArrowUp ArrowDown Enter Escape"
           placeholder="搜索社团、日程和公告"
           spellCheck={false}
           value={query}
           onChange={(event) => updateQuery(event.target.value)}
-          onKeyDown={handleKeys}
         />
         {query && (
           <button
@@ -296,6 +315,15 @@ export default function SearchDialog({ data, onClose, onClub, onDetail }) {
           )}
         </div>
         {selected && <SearchPreview key={selected.key} result={selected} base={data.info?.baseURL} />}
+      </div>
+      <p className="search-hints" id={hintId}>
+        <kbd>↑</kbd>
+        <kbd>↓</kbd> 选择
+        <span aria-hidden="true">·</span>
+        <kbd>Enter</kbd> 打开
+        <span aria-hidden="true">·</span>
+        <kbd>Esc</kbd> 返回
+      </p>
       </div>
     </Modal>
   );

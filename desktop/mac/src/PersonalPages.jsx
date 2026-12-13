@@ -346,6 +346,30 @@ export function Settings({ compact, setCompact, reduced, setReduced }) {
             <span className="version-chip">预览版</span>
           </Setting>
         </Panel>
+        <Panel title="键盘快捷键" icon={GearSix}>
+          <Setting title="打开搜索" detail="在任意页面调出搜索，不用离开键盘。">
+            <span className="shortcut-keys">
+              <kbd>{data.info.platform === "win32" ? "Ctrl" : "⌘"}</kbd>
+              <kbd>K</kbd>
+            </span>
+          </Setting>
+          <Setting title="选择结果" detail="在搜索结果之间移动。">
+            <span className="shortcut-keys">
+              <kbd>↑</kbd>
+              <kbd>↓</kbd>
+            </span>
+          </Setting>
+          <Setting title="打开结果" detail="打开选中的社团、日程或公告。">
+            <span className="shortcut-keys">
+              <kbd>Enter</kbd>
+            </span>
+          </Setting>
+          <Setting title="关闭与返回" detail="先关闭弹窗，再返回上一级；在输入框里只退出输入，草稿保留。">
+            <span className="shortcut-keys">
+              <kbd>Esc</kbd>
+            </span>
+          </Setting>
+        </Panel>
       </div>
       {logout && (
         <Modal title="退出账号" onClose={() => setLogout(false)}>

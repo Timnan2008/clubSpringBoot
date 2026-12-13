@@ -192,7 +192,13 @@ export function WorkspaceHeader({ data, onSearch, navigate }) {
   const ui = useUI();
   return (
     <header className="workspace-header">
-      <button className="search-trigger" onClick={onSearch}>
+      <button
+        className="search-trigger"
+        onClick={onSearch}
+        data-search-trigger
+        aria-keyshortcuts="Control+K Meta+K"
+        title={`搜索社团、日程或公告（${data.info.platform === "win32" ? "Ctrl K" : "⌘ K"}）`}
+      >
         <MagnifyingGlass size={18} />
         <span>搜索社团、日程或公告</span>
         <kbd>{data.info.platform === "win32" ? "Ctrl K" : "⌘ K"}</kbd>
@@ -389,14 +395,39 @@ export function Timeline({ events, limit = 3, onOpen, user }) {
     </div>
   );
 }
-export function Modal({ title, children, onClose, wide = false, className = "", initialFocusRef }) {
+export function Modal({
+  title,
+  children,
+  onClose,
+  wide = false,
+  className = "",
+  initialFocusRef,
+  returnFocus,
+}) {
   const ref = useRef();
+  const opener = useRef(null);
+  const returnTo = useRef(returnFocus);
+  returnTo.current = returnFocus;
   const titleId = useId();
   useLayoutEffect(() => {
     const node = ref.current;
+    // 记住是谁打开的弹窗，关闭后把焦点还回去（键盘用户不会掉到页面顶部）
+    opener.current = document.activeElement;
     node.showModal();
-    initialFocusRef?.current?.focus();
-    return () => node.close();
+    const first = node.querySelector(
+      "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex='0']",
+    );
+    (initialFocusRef?.current || first)?.focus();
+    return () => {
+      node.close();
+      const back = (typeof returnTo.current === "function" ? returnTo.current() : null) || opener.current;
+      if (!back || !back.isConnected || typeof back.focus !== "function") return;
+      // 如果紧接着又打开了别的弹窗，焦点交给新弹窗，不要抢回来
+      requestAnimationFrame(() => {
+        if (document.querySelector("dialog[open]")) return;
+        back.focus();
+      });
+    };
   }, [initialFocusRef]);
   return (
     <dialog

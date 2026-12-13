@@ -32,6 +32,15 @@ select:focus-visible {
   outline: 2px solid var(--accent-border);
   outline-offset: 3px;
 }
+/* 换页后焦点会落到页面标题上，键盘用户能看清自己在哪；鼠标操作不显示这圈描边 */
+.content h1:focus {
+  outline: none;
+}
+.content h1:focus-visible {
+  outline: 2px solid var(--accent-border);
+  outline-offset: 6px;
+  border-radius: 6px;
+}
 button {
   transition:
     background 0.16s,
@@ -897,6 +906,27 @@ h1 {
   border-radius: 6px;
   padding: 5px 8px;
   font-size: calc(10px * var(--font-scale, 1));
+}
+.shortcut-keys {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.shortcut-keys kbd,
+.search-hints kbd {
+  font-variant-numeric: tabular-nums;
+}
+.shortcut-keys kbd {
+  display: inline-block;
+  min-width: 24px;
+  padding: 3px 7px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: calc(10px * var(--font-scale, 1));
+  text-align: center;
 }
 .modal {
   background: linear-gradient(140deg, var(--surface-raised), var(--surface));

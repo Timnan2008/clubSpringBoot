@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Minus, Square, Copy, X } from "@phosphor-icons/react";
 import { AppearanceProvider } from "./Appearance";
@@ -21,6 +21,17 @@ import "./theme.css";
 import "./workbench.css";
 import "./campus-services.css";
 import "./search-detail.css";
+// Esc 从这些二级页面回到首页；发现/我的社团/日程/私信/校园墙是主入口，不跳走
+const SECONDARY_PAGES = [
+  "settings",
+  "profile",
+  "workspace",
+  "booking",
+  "accounts",
+  "moderation",
+  "suggestions",
+  "addClub",
+];
 function App() {
   useThemeFavicon();
   const [maximized, setMaximized] = useState(false);
@@ -124,20 +135,65 @@ function App() {
     openConversation,
     openNotification,
   };
+  const contentRef = useRef(null);
+  const skippedInitialFocus = useRef(true);
   useEffect(() => {
+    const openSearch = () => {
+      // 已经有弹窗（登录、详情、搜索）时不再叠一层
+      if (!document.querySelector("dialog[open]")) setSearchOpen(true);
+    };
     const f = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setSearchOpen(true);
+        openSearch();
+        return;
+      }
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // 弹窗自己处理 Esc（关闭并把焦点还给打开它的按钮）
+      if (document.querySelector("dialog[open]")) return;
+      const target = e.target;
+      if (
+        target instanceof HTMLElement &&
+        target.closest("input, textarea, select, [contenteditable='true']")
+      ) {
+        // 正在写东西：先退出输入，保留草稿，不跳走
+        target.blur();
+        return;
+      }
+      if (page === "club" && club) {
+        e.preventDefault();
+        backFromClub();
+        return;
+      }
+      if (SECONDARY_PAGES.includes(page)) {
+        e.preventDefault();
+        navigate("home");
       }
     };
     window.addEventListener("keydown", f);
-    const unsubscribe = window.clubDesktop.onSearchRequested(() => setSearchOpen(true));
+    const unsubscribe = window.clubDesktop.onSearchRequested(openSearch);
     return () => {
       window.removeEventListener("keydown", f);
       unsubscribe();
     };
-  }, []);
+  }, [page, club, clubOrigin]);
+  useEffect(() => {
+    // 换页后把焦点落到新页面的标题上，键盘用户知道自己在哪
+    if (skippedInitialFocus.current) {
+      skippedInitialFocus.current = false;
+      return;
+    }
+    if (document.querySelector("dialog[open]")) return;
+    const host = contentRef.current;
+    const target = host?.querySelector("h1") || host;
+    if (!target) return;
+    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (target.isConnected) target.focus({ preventScroll: true });
+      }),
+    );
+  }, [page, club?.id]);
   useEffect(() => {
     if (toast) {
       const timer = setTimeout(() => setToast(""), 4500);
@@ -198,6 +254,7 @@ function App() {
               navigate={navigate}
             />
             <main
+              ref={contentRef}
               className={`content page-${page}`}
               key={`${data.info.server || "production"}:${page}`}
             >

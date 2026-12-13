@@ -439,3 +439,28 @@
     transform: translateY(0) rotate(0) scale(1);
   }
 }
+.search-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 12px 2px 0;
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale, 1));
+  line-height: 1.8;
+}
+.search-hints kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 5px;
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 10px;
+  text-align: center;
+}
+.search-hints span[aria-hidden="true"] {
+  opacity: 0.55;
+}

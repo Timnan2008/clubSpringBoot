@@ -288,6 +288,20 @@ app.whenReady().then(() => {
             ],
           },
           { role: "editMenu" },
+          {
+            // 菜单里直接标出快捷键，⌘K 在菜单、页面和云页面 iframe 里都能用
+            label: "导航",
+            submenu: [
+              {
+                label: "搜索校园…",
+                accelerator: "CmdOrCtrl+K",
+                click: () => BrowserWindow.getFocusedWindow()?.webContents.send("club:search-requested"),
+              },
+              { label: "返回上一级（Esc）", enabled: false },
+              { type: "separator" },
+              { label: "↑ ↓ 选择结果 · Enter 打开", enabled: false },
+            ],
+          },
           { role: "viewMenu" },
           { role: "windowMenu" },
         ]),
