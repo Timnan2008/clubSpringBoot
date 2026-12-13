@@ -350,7 +350,6 @@ textarea {
 }
 .theme-option.active {
   border-color: var(--accent-ink);
-  box-shadow: 0 0 0 1px var(--accent-ink);
   background: var(--accent-soft);
 }
 .theme-option > span {
@@ -504,7 +503,6 @@ textarea {
 }
 .background-option.active {
   border-color: var(--accent-ink);
-  box-shadow: 0 0 0 1px var(--accent-ink);
 }
 .background-option strong {
   display: block;

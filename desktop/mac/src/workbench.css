@@ -1484,6 +1484,17 @@ textarea {
   flex-wrap: wrap;
   gap: 12px;
 }
+/* 最后一行的分隔线贴着卡片底边时会和卡片边框形成两条线，去掉内侧那条。 */
+.setting:last-child,
+.message-row:last-child,
+.request-row:last-child,
+.reply:last-child,
+.admin-record:last-child {
+  border-bottom: 0;
+}
+.admin-table tr:last-child td {
+  border-bottom: 0;
+}
 .setting > div {
   flex-basis: 130px;
 }
@@ -1615,6 +1626,41 @@ textarea {
   }
   .catalog-filters button {
     padding: 9px 13px;
+  }
+}
+/* 920×680 和系统放大时，侧栏收成图标栏，把宽度留给工具栏和私信输入框。 */
+@media (max-width: 1100px) {
+  .sidebar {
+    width: 64px;
+    padding: 20px 8px 0;
+  }
+  .school-brand {
+    justify-content: center;
+    gap: 0;
+    margin: 0 auto 22px;
+  }
+  .school-brand > div,
+  .sidebar-label,
+  .nav-item > span {
+    display: none;
+  }
+  .nav-item {
+    justify-content: center;
+    gap: 0;
+    padding: 10px 0;
+  }
+  .nav-item .badge {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    display: inline-flex;
+    min-width: 0;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 0;
+    line-height: 0;
   }
 }
 @media (max-width: 840px) {
