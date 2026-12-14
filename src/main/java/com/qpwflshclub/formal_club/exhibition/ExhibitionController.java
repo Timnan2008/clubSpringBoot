@@ -36,6 +36,12 @@ public class ExhibitionController {
 
     private static final String PAGE = "/page/club-exhibition";
     private static final String API = "/api/club-exhibition";
+    // Reserved exhibition IDs. These entries do not belong to the club directory.
+    private static final List<SubmissionChoice> EXHIBITION_ONLY_CHOICES = List.of(
+        new SubmissionChoice(2_000_000_001, "屋顶农场"),
+        new SubmissionChoice(2_000_000_002, "清源制造")
+    );
+
     // Canonical account key. The production grant is independent of display name and role.
     private static final String VOTE_MANAGER_KEY =
         "3c177b456aa7cfe266c4d4a6acb7919d0304cf0747f79c51722313393c872ea1";
@@ -54,6 +60,8 @@ public class ExhibitionController {
     private final ClubRepository clubs;
     private final AccountProfiles profiles;
     private final String voteManagerKey;
+
+    public record SubmissionChoice(int id, String clubName) {}
 
     public record Voter(String key, String name, String studentNumber) {}
 
@@ -96,19 +104,9 @@ public class ExhibitionController {
         boolean canDownload = staff(user);
         var manageable = user == null ? List.<Club>of() : workspace.clubs(user);
         var account = user == null ? null : SchoolAccounts.key(user.getEmail());
-        var choices =
-            user == null || phase != Phase.SUBMISSION
-                ? List.<Club>of()
-                : clubs
-                      .findAll()
-                      .stream()
-                      .sorted(
-                          Comparator.comparing(
-                              Club::getClubName,
-                              Comparator.nullsLast(Collator.getInstance(Locale.SIMPLIFIED_CHINESE))
-                          )
-                      )
-                      .toList();
+        var choices = user != null && phase == Phase.SUBMISSION
+            ? submissionChoices()
+            : List.<SubmissionChoice>of();
         var ownEntries =
             account == null
                 ? List.<Entry>of()
@@ -136,6 +134,18 @@ public class ExhibitionController {
         model.addAttribute("ownEntries", ownEntries);
         model.addAttribute("entries", canDownload || manager ? state.entries() : Map.of());
         return "page/club-exhibition";
+    }
+
+    private List<SubmissionChoice> submissionChoices() {
+        var choices = new ArrayList<SubmissionChoice>();
+        clubs.findAll().stream()
+            .sorted(Comparator.comparing(
+                Club::getClubName, Comparator.nullsLast(Collator.getInstance(Locale.SIMPLIFIED_CHINESE))
+            ))
+            .map(club -> new SubmissionChoice(club.getId(), club.getClubName()))
+            .forEach(choices::add);
+        choices.addAll(EXHIBITION_ONLY_CHOICES);
+        return choices;
     }
 
     private Map<Integer, List<Voter>> votersByClub(ExhibitionStore.State state) {
@@ -242,10 +252,17 @@ public class ExhibitionController {
         var user = accounts.current(request);
         workspace.mutation(request);
         store.requireSubmissionAt(receivedAt);
-        var selected = clubs
-            .findById(club)
-            .orElseThrow(() -> SchoolAccounts.error(400, "请选择有效社团"));
-        boolean canManageClub = canManage(workspace.clubs(user), club);
+        var exhibitionChoice = EXHIBITION_ONLY_CHOICES.stream()
+            .filter(choice -> choice.id() == club)
+            .findFirst();
+        String clubName = exhibitionChoice.map(SubmissionChoice::clubName).orElseGet(() ->
+            clubs.findById(club)
+                .orElseThrow(() -> SchoolAccounts.error(400, "请选择有效社团"))
+                .getClubName()
+        );
+        boolean canManageClub = exhibitionChoice.isPresent()
+            ? user instanceof Admin || managesVotes(user)
+            : canManage(workspace.clubs(user), club);
         String name = cleanFilename(filename);
         String id = UUID.randomUUID().toString();
         Path input = store.stagingFile();
@@ -259,7 +276,7 @@ public class ExhibitionController {
             var previous = store.submit(
                 new Entry(
                     club,
-                    selected.getClubName(),
+                    clubName,
                     "",
                     "",
                     id,

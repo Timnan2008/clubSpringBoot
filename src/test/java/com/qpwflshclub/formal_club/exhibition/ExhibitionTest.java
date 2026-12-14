@@ -173,6 +173,8 @@ class ExhibitionTest {
         mvc.perform(get(page).session(studentSession))
             .andExpect(status().isOk())
             .andExpect(content().string(containsString("社团二")))
+            .andExpect(content().string(containsString(">屋顶农场</option>")))
+            .andExpect(content().string(containsString(">清源制造</option>")))
             .andExpect(content().string(not(containsString("submission-access-title"))));
         mvc.perform(
             post("/api/club-exhibition/submission")
@@ -428,6 +430,30 @@ class ExhibitionTest {
             .andExpect(jsonPath("$.message").value("请选择有效社团"));
 
         assertEquals(1, store.read().entries().size());
+
+        for (var extra : Map.of(2_000_000_001, "屋顶农场", 2_000_000_002, "清源制造").entrySet()) {
+            int id = extra.getKey();
+            mvc.perform(post("/api/club-exhibition/submission")
+                .session(session)
+                .header("X-Workspace-Token", "test")
+                .header("X-Exhibition-Filename", "clip.mp4")
+                .contentType("application/octet-stream")
+                .param("club", String.valueOf(id))
+                .content(body))
+                .andExpect(status().isOk());
+            var submitted = store.read().entries().get(id);
+            assertEquals(extra.getValue(), submitted.clubName());
+            assertFalse(submitted.approved());
+            store.review(id, submitted.video(), true);
+            verify(clubs, never()).findById(id);
+            verify(clubs, never()).save(any());
+        }
+        time = VOTING_START;
+        mvc.perform(post("/api/club-exhibition/vote").session(session)
+            .header("X-Workspace-Token", "test").param("club", "2000000001"))
+            .andExpect(status().isOk());
+        store.vote("another-account", 2_000_000_002);
+        assertEquals(Set.of(2_000_000_001, 2_000_000_002), Set.copyOf(store.read().votes().values()));
     }
 
     private ExhibitionStore store() {
