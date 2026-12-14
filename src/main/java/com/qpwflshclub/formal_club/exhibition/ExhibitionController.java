@@ -22,7 +22,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.*;
 import org.springframework.http.*;
 import org.springframework.stereotype.Controller;
@@ -36,6 +36,10 @@ public class ExhibitionController {
 
     private static final String PAGE = "/page/club-exhibition";
     private static final String API = "/api/club-exhibition";
+    // Canonical account key. The production grant is independent of display name and role.
+    private static final String VOTE_MANAGER_KEY =
+        "3c177b456aa7cfe266c4d4a6acb7919d0304cf0747f79c51722313393c872ea1";
+
     private static final DateTimeFormatter CHINA_DATE = DateTimeFormatter.ofPattern(
         "M 月 d 日"
     ).withZone(ZoneId.of("Asia/Shanghai"));
@@ -53,20 +57,31 @@ public class ExhibitionController {
 
     public record Voter(String key, String name, String studentNumber) {}
 
+    @Autowired
     public ExhibitionController(
         ExhibitionStore store,
         SchoolAccounts accounts,
         WorkspaceAccess workspace,
         ClubRepository clubs,
+        AccountProfiles profiles
+    ) {
+        this(store, accounts, workspace, clubs, profiles, VOTE_MANAGER_KEY);
+    }
+
+    ExhibitionController(
+        ExhibitionStore store,
+        SchoolAccounts accounts,
+        WorkspaceAccess workspace,
+        ClubRepository clubs,
         AccountProfiles profiles,
-        @Value("${club.exhibition-vote-manager-email:}") String voteManagerEmail
+        String voteManagerKey
     ) {
         this.store = store;
         this.accounts = accounts;
         this.workspace = workspace;
         this.clubs = clubs;
         this.profiles = profiles;
-        this.voteManagerKey = voteManagerEmail.isBlank() ? "" : SchoolAccounts.key(voteManagerEmail);
+        this.voteManagerKey = voteManagerKey;
     }
 
     @GetMapping(PAGE)
@@ -78,7 +93,7 @@ public class ExhibitionController {
         var user = viewer(request);
         boolean manager = managesVotes(user);
         boolean admin = user instanceof Admin;
-        boolean staff = mayPreview(user);
+        boolean canDownload = staff(user);
         var manageable = user == null ? List.<Club>of() : workspace.clubs(user);
         var account = user == null ? null : SchoolAccounts.key(user.getEmail());
         var choices =
@@ -111,14 +126,15 @@ public class ExhibitionController {
         model.addAttribute("submissionStart", CHINA_DATE.format(store.submissionStart));
         model.addAttribute("deadline", CHINA_DATE.format(store.deadline.minusSeconds(1)));
         model.addAttribute("votingStart", CHINA_DATE.format(store.votingStart));
-        model.addAttribute("staff", staff);
+        model.addAttribute("staff", canDownload || manager);
+        model.addAttribute("canDownload", canDownload);
         model.addAttribute("manager", manager);
         model.addAttribute("mayReview", admin || manager);
         if (manager) model.addAttribute("votersByClub", votersByClub(state));
         model.addAttribute("manageable", manageable);
         model.addAttribute("choices", choices);
         model.addAttribute("ownEntries", ownEntries);
-        model.addAttribute("entries", staff ? state.entries() : Map.of());
+        model.addAttribute("entries", canDownload || manager ? state.entries() : Map.of());
         return "page/club-exhibition";
     }
 
@@ -353,11 +369,14 @@ public class ExhibitionController {
             .filter(item -> item.video().equals(id))
             .findFirst()
             .orElseThrow(() -> SchoolAccounts.error(404, "作品不存在"));
-        if ((!entry.approved() || !publicPhase(store.phaseAt(store.now()))) &&
-            !mayPreview(viewer(request))) {
+        boolean staff = staff(viewer(request));
+        if (!staff && (!entry.approved() || !publicPhase(store.phaseAt(store.now())))) {
             throw SchoolAccounts.error(404, "作品不存在");
         }
         ExhibitionFile format = entry.fileFormat();
+        if (!staff && (download || format.attachment)) {
+            throw SchoolAccounts.error(403, "仅教师和管理员可下载作品");
+        }
         Path path = store.file(id, format);
         if (!Files.isRegularFile(path)) throw SchoolAccounts.error(404, "作品不存在");
         var response = ResponseEntity.ok().contentType(
@@ -411,8 +430,8 @@ public class ExhibitionController {
             voteManagerKey.equals(SchoolAccounts.key(user.getEmail()));
     }
 
-    private boolean mayPreview(UserBase user) {
-        return user instanceof Admin || user instanceof Teacher || managesVotes(user);
+    private static boolean staff(UserBase user) {
+        return user instanceof Admin || user instanceof Teacher;
     }
 
     private static boolean student(UserBase user) {

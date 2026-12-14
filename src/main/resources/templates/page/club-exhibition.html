@@ -94,7 +94,7 @@
             <label class="upload-field">
               <strong>选择作品文件</strong>
               <input name="file" type="file" required />
-              <small>支持任意文件格式，可下载查看原文件。</small>
+              <small>支持任意文件格式。教师和管理员可下载原文件。</small>
             </label>
           </fieldset>
           <div class="upload-progress" data-upload-progress hidden>
@@ -147,7 +147,10 @@
           <li th:each="entry : ${entries.values()}"
               th:with="voters=${manager ? votersByClub.get(entry.club()) : null}">
             <strong th:text="${entry.clubName()}"></strong>
-            <a th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}">查看作品</a>
+            <a th:if="${canDownload && entry.fileFormat().onlinePreview()}"
+               th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}">查看作品</a>
+            <a th:if="${canDownload}"
+               th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()},download=true)}">下载作品</a>
             <span th:text="${entry.approved() ? ' · 审核通过' : ' · 待审核'}"></span>
             <form
               class="review"

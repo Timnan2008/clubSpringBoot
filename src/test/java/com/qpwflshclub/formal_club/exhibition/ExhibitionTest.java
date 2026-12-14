@@ -136,7 +136,7 @@ class ExhibitionTest {
         when(clubs.findAll()).thenReturn(List.of(club, submissionClub));
         when(clubs.findById(2)).thenReturn(Optional.of(submissionClub));
         var mvc = MockMvcBuilders.standaloneSetup(
-            new ExhibitionController(store, accounts, workspace, clubs, profiles, owner.getEmail())
+            new ExhibitionController(store, accounts, workspace, clubs, profiles, SchoolAccounts.key(owner.getEmail()))
         )
             .setViewResolvers(views)
             .build();
@@ -229,6 +229,18 @@ class ExhibitionTest {
         mvc.perform(post("/api/club-exhibition/vote")
             .session(studentSession).header("X-Workspace-Token", "test").param("club", "1"))
             .andExpect(status().isConflict());
+        mvc.perform(get(video).session(ownerSession)).andExpect(status().isNotFound());
+        mvc.perform(get(video).session(studentSession).param("download", "true"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get(video).session(teacherSession).param("download", "true"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", containsString("attachment")));
+        var original = new Entry(3, "格式测试社团", "", "", UUID.randomUUID().toString(),
+            false, ExhibitionFile.ORIGINAL, null, "original.pptx");
+        store.submit(original, time, true);
+        Files.writeString(store.file(original.video(), original.fileFormat()), "original fixture");
+        store.review(3, original.video(), true);
+        String originalFile = page + "/file/" + original.video();
         time = VOTING_START;
         mvc.perform(get(home))
             .andExpect(status().isOk())
@@ -236,6 +248,23 @@ class ExhibitionTest {
             .andExpect(content().string(containsString(entry.video())))
             .andExpect(content().string(not(containsString(submission.video()))));
         mvc.perform(get(page + "/file/" + submission.video())).andExpect(status().isNotFound());
+        mvc.perform(get(video).session(studentSession).param("download", "true"))
+            .andExpect(status().isForbidden());
+        mvc.perform(get(video).param("download", "true")).andExpect(status().isForbidden());
+        mvc.perform(get(video).session(adminSession).param("download", "true"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", containsString("attachment")));
+        mvc.perform(get(video).session(ownerSession).param("download", "true"))
+            .andExpect(status().isForbidden());
+        mvc.perform(get(originalFile).session(studentSession)).andExpect(status().isForbidden());
+        mvc.perform(get(originalFile).session(teacherSession)).andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", containsString("attachment")));
+        mvc.perform(get(home).session(studentSession))
+            .andExpect(content().string(containsString("nodownload")))
+            .andExpect(content().string(not(containsString("下载作品"))))
+            .andExpect(content().string(not(containsString(originalFile))));
+        mvc.perform(get(page).session(teacherSession))
+            .andExpect(content().string(containsString("下载作品")));
         mvc.perform(get(video).header("Range", "bytes=0-1")).andExpect(status().isPartialContent());
         mvc.perform(get(home).session(studentSession))
             .andExpect(status().isOk())
