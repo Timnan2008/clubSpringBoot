@@ -8,14 +8,16 @@ import {
   Users,
   Star,
   CalendarBlank,
-  MagnifyingGlass,
+  ArrowClockwise,
   ShieldCheck,
+  PlayCircle,
 } from "@phosphor-icons/react";
 import { categories, imageURL } from "./data";
+import { recallList, rememberList } from "./browse-memory.mjs";
 import { clubVisualMotif, clubVisualTheme } from "./clubVisualTheme";
 import { ClubConfetti, ClubOrnaments } from "./ClubOrnaments";
 import ClubLogo from "./ClubLogo";
-import { Action, Panel, Empty, ClubCard, Modal } from "./components";
+import { Action, Panel, Empty, ClubCard, Modal, SectionStatus } from "./components";
 import PixelTransition from "./site/PixelTransition";
 import PixelCard from "./site/PixelCard";
 import {
@@ -35,12 +37,109 @@ const plain = (value) =>
     .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .trim();
+const sameVideo = (a, b) => {
+  try {
+    return new URL(a).href === new URL(b).href;
+  } catch {
+    return a === b;
+  }
+};
+// 作品视频在主窗口只做静音预览；播放交给独立小窗，主窗口可以继续浏览。
+function ClubFilm({ name, src }) {
+  const [open, setOpen] = useState(false),
+    [opening, setOpening] = useState(false),
+    [failed, setFailed] = useState(false),
+    [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    // 先取一次当前状态：从别的社团返回时，按钮仍显示「小窗播放中」。
+    window.clubDesktop
+      ?.videoState?.()
+      .then((state) => active && setOpen(Boolean(state?.open) && sameVideo(state?.src, src)))
+      .catch(() => {});
+    const off = window.clubDesktop?.onVideoState?.((state) => {
+      setOpen(Boolean(state?.open) && sameVideo(state?.src, src));
+    });
+    return () => {
+      active = false;
+      off?.();
+    };
+  }, [src]);
+  const play = async () => {
+    setError("");
+    setOpening(true);
+    try {
+      const result = await window.clubDesktop.openVideo({
+        src,
+        title: `${name} · 作品视频`,
+      });
+      if (!result?.ok) setError(result?.message || "小窗暂时无法打开");
+    } catch (e) {
+      setError(e.message || "小窗暂时无法打开");
+    } finally {
+      setOpening(false);
+    }
+  };
+  return (
+    <figure className="club-film">
+      <div className="club-film-frame">
+        {failed ? (
+          <p className="club-film-fallback" role="status">
+            视频预览暂时不可用
+          </p>
+        ) : (
+          <video
+            src={src}
+            muted
+            preload="metadata"
+            playsInline
+            tabIndex={-1}
+            aria-hidden="true"
+            onError={() => setFailed(true)}
+          />
+        )}
+        <button
+          type="button"
+          className="club-film-open"
+          onClick={play}
+          disabled={opening}
+          aria-label={open ? `定位${name}的作品播放小窗` : `用小窗播放${name}的作品视频`}
+        >
+          <span className="club-film-open-pill">
+            <PlayCircle size={22} weight="fill" aria-hidden="true" />
+            {opening ? "正在打开…" : open ? "小窗播放中" : "小窗播放"}
+          </span>
+        </button>
+      </div>
+      <figcaption>
+        <strong>作品视频</strong>
+        <span>独立小窗播放，主窗口可以继续浏览社团</span>
+      </figcaption>
+      {open && (
+        <p className="club-film-status" role="status">
+          正在小窗播放。关闭小窗后声音停止。
+        </p>
+      )}
+      {error && (
+        <p className="club-film-error" role="alert">
+          {error}
+        </p>
+      )}
+    </figure>
+  );
+}
 export function ClubList({ category = "all", mine = false }) {
   const ui = useUI(),
     { data } = ui;
-  const [query, setQuery] = useState(""),
-    [filter, setFilter] = useState(category);
+  // 记住筛选和关键词：从列表进详情再返回时恢复原来的查看范围
+  const listKey = mine ? "mine" : category === "all" ? "discover" : "";
+  const saved = recallList(listKey);
+  const [query, setQuery] = useState(saved?.query || ""),
+    [filter, setFilter] = useState(category === "all" ? saved?.filter || "all" : category);
   const effective = category === "all" ? filter : category;
+  useEffect(() => {
+    if (listKey) rememberList(listKey, { query, filter: effective });
+  }, [listKey, query, effective]);
   const source = mine
     ? data.mine.map((m) => ({
         ...data.clubs.find((c) => String(c.id) === String(m.id)),
@@ -56,6 +155,10 @@ export function ClubList({ category = "all", mine = false }) {
         .toLowerCase()
         .includes(query.toLowerCase()),
   );
+  // 社团列表自己的数据源：断网重试只刷这一块，不重载整个页面
+  const listSource = mine ? "mine" : "clubs";
+  const section = data.sources?.[listSource];
+  const sectionLoading = Boolean(section?.loading);
   return (
     <>
       <Heading
@@ -73,50 +176,74 @@ export function ClubList({ category = "all", mine = false }) {
         <Gate />
       ) : (
         <>
-          <div className="catalog-search">
-            <MagnifyingGlass size={20} />
-            <input
-              aria-label="搜索社团"
-              placeholder="搜索名称、关键词…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {query && (
-              <button aria-label="清空搜索" onClick={() => setQuery("")}>
-                ×
-              </button>
-            )}
-          </div>
-          <div className="catalog-filters" aria-label="社团类别">
-            {[["all", "全部社团"], ...Object.entries(categories)].map(([key, label]) => (
+          <section className="catalog-tools" aria-label="筛选社团">
+            <div className="catalog-tools-head">
+              <h2>筛选社团</h2>
+              <span className="result-count" role="status">
+                {sectionLoading ? "加载中…" : `${list.length} 个社团`}
+              </span>
               <button
-                key={key}
-                aria-pressed={effective === key}
-                onClick={() =>
-                  category === "all"
-                    ? setFilter(key)
-                    : ui.navigate(key === "all" ? "discover" : key)
-                }
+                className="text-button"
+                onClick={() => data.refreshSource(listSource)}
+                disabled={sectionLoading}
+                aria-label="刷新数据"
               >
-                {label.replace("类社团", "")}
+                <ArrowClockwise size={15} />
+                刷新
               </button>
-            ))}
-            <span>{data.loading ? "加载中…" : `${list.length} 个社团`}</span>
-          </div>
-          {list.length ? (
-            <div className="catalog-grid">
-              {list.map((c) => (
-                <ClubCard key={c.id} club={c} base={data.info.baseURL} onOpen={ui.showClub} />
+            </div>
+            <div className="catalog-search">
+              <input
+                aria-label="按社团名称筛选"
+                placeholder="按名称筛选…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              {query && (
+                <button aria-label="清除筛选" onClick={() => setQuery("")}>
+                  ×
+                </button>
+              )}
+            </div>
+            <div className="catalog-filters" role="group" aria-label="社团类别">
+              {[["all", "全部社团"], ...Object.entries(categories)].map(([key, label]) => (
+                <button
+                  key={key}
+                  aria-pressed={effective === key}
+                  onClick={() =>
+                    category === "all"
+                      ? setFilter(key)
+                      : ui.navigate(key === "all" ? "discover" : key)
+                  }
+                >
+                  {label.replace("类社团", "")}
+                </button>
               ))}
             </div>
-          ) : (
-            <Empty
-              title={query ? "没有找到相符的社团" : mine ? "还没有加入社团" : "这一类暂时没有社团"}
-              detail={query ? "换个关键词再试试" : "有新的社团时，会显示在这里"}
-              action={mine ? "去发现社团" : undefined}
-              onAction={() => ui.navigate("discover")}
-            />
-          )}
+          </section>
+          <SectionStatus
+            source={section}
+            hasData={source.length > 0}
+            label="社团列表"
+            onRetry={() => data.refreshSource(listSource)}
+          >
+            {list.length ? (
+              <div className="catalog-grid">
+                {list.map((c) => (
+                  <ClubCard key={c.id} club={c} base={data.info.baseURL} onOpen={ui.showClub} />
+                ))}
+              </div>
+            ) : (
+              <Empty
+                title={
+                  query ? "没有找到相符的社团" : mine ? "还没有加入社团" : "这一类暂时没有社团"
+                }
+                detail={query ? "换个关键词再试试" : "有新的社团时，会显示在这里"}
+                action={mine ? "去发现社团" : undefined}
+                onAction={() => ui.navigate("discover")}
+              />
+            )}
+          </SectionStatus>
         </>
       )}
     </>
@@ -254,7 +381,7 @@ export function ClubDetail({ club, reducedMotion }) {
   const emblem = <ClubLogo club={c} base={ui.data.info.baseURL} />;
   return (
     <>
-      <button className="text-button accent back-button" onClick={() => ui.navigate("discover")}>
+      <button className="text-button accent back-button" onClick={() => ui.backFromClub()}>
         <ArrowLeft size={18} />
         返回社团
       </button>
@@ -340,7 +467,7 @@ export function ClubDetail({ club, reducedMotion }) {
               {descriptionEn && (
                 <p className="long-copy club-description-en" lang="en">{descriptionEn}</p>
               )}
-              {video && <video className="club-video" src={video} controls preload="none" />}
+              {video && <ClubFilm name={c.clubName} src={video} />}
             </Panel>
             <Panel title="社团信息" icon={Star} className="club-detail-panel">
               <dl className="info-list">

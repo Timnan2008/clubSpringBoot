@@ -82,11 +82,53 @@ function createClient(fetcher) {
       };
     }
   }
+  async function requestBinary(route) {
+    const generation = epoch;
+    try {
+      const response = await fetcher(route, {
+        credentials: "include",
+        redirect: "error",
+        signal: AbortSignal.timeout(18000),
+      });
+      if (generation !== epoch) return { ok: false, message: "连接已切换，请重试" };
+      if (!response.ok)
+        return {
+          ok: false,
+          auth: response.status === 401,
+          status: response.status,
+          message: { 401: "请先登录校园账号", 404: "附件不存在或已失效" }[response.status] || "附件暂不可用",
+        };
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > 20 * 1024 * 1024 + 16)
+        return { ok: false, message: "附件超过 20 MB 限制" };
+      return {
+        ok: true,
+        data: {
+          bytes,
+          contentType: response.headers.get("content-type") || "application/octet-stream",
+        },
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        message: /abort|timeout/i.test(error.message)
+          ? "附件加载超时，请稍后重试"
+          : "附件加载失败，请检查网络后重试",
+      };
+    }
+  }
   return {
     invalidate,
     read: async (key, input) => {
       try {
         return await request(resourcePath(key, input), {}, key === "announcements");
+      } catch (e) {
+        return { ok: false, message: e.message };
+      }
+    },
+    readAttachment: async (input) => {
+      try {
+        return await requestBinary(resourcePath("attachment", input));
       } catch (e) {
         return { ok: false, message: e.message };
       }

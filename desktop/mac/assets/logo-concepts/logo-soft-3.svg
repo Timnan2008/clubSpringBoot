@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="title desc">
+  <title id="title">社团平台 Logo 方案三</title>
+  <desc id="desc">一条由蓝、珊瑚与杏橙模块组成的开放式圆角折带，置于深色软件图标底座内。</desc>
+  <defs>
+    <!-- 可调色变量：开放式折带使用更少的颜色面积 -->
+    <style>
+      :root {
+        --base-black: #09090b;
+        --base-blue: #1e1b4b;
+        --blue-soft: #7185c4;
+        --coral-soft: #d9798e;
+        --apricot-soft: #e59b69;
+        --mist: #e2e8f0;
+      }
+    </style>
+    <linearGradient id="base-3" x1="5" y1="7" x2="95" y2="95" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#09090b"/>
+      <stop offset="0.6" stop-color="#14203d"/>
+      <stop offset="1" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="blue-3" x1="24" y1="26" x2="68" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8fa1d5"/>
+      <stop offset="1" stop-color="#5d73b4"/>
+    </linearGradient>
+    <linearGradient id="coral-3" x1="63" y1="31" x2="78" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e58b9e"/>
+      <stop offset="1" stop-color="#cd7186"/>
+    </linearGradient>
+    <linearGradient id="apricot-3" x1="25" y1="58" x2="68" y2="73" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#efb181"/>
+      <stop offset="1" stop-color="#df9064"/>
+    </linearGradient>
+    <clipPath id="clip-3">
+      <rect x="2" y="2" width="96" height="96" rx="22"/>
+    </clipPath>
+  </defs>
+
+  <rect x="2" y="2" width="96" height="96" rx="22" fill="url(#base-3)"/>
+  <g clip-path="url(#clip-3)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M23 38c3-7 9-11 17-11h27" stroke="url(#blue-3)" stroke-width="14"/>
+    <path d="M67 27c7 0 11 5 11 11v8" stroke="url(#coral-3)" stroke-width="14"/>
+    <path d="M76 63c-3 7-9 10-17 10H38c-7 0-11-4-11-10v-3" stroke="url(#apricot-3)" stroke-width="14"/>
+    <path d="M37 50h26" stroke="#e2e8f0" stroke-opacity="0.86" stroke-width="8"/>
+    <path d="M2 24C13 9 30 2 49 2h31c10 0 16 6 16 16v10C82 15 67 10 48 10 29 10 13 15 2 24Z" stroke="#ffffff" stroke-opacity="0.045" stroke-width="1"/>
+  </g>
+  <rect x="2.5" y="2.5" width="95" height="95" rx="21.5" fill="none" stroke="#ffffff" stroke-opacity="0.14"/>
+</svg>

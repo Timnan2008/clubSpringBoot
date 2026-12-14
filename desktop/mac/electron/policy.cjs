@@ -1,5 +1,89 @@
 const PRODUCTION = "https://qpwflhsclub.com";
 const LOCAL = "http://127.0.0.1:8088";
+// 桌面端只允许在系统浏览器打开这些固定的校园网页（例如网页版的优秀社长评选）
+const campusPages = new Set(["/page/club-exhibition"]);
+const campusPage = (route) => {
+  if (typeof route !== "string" || !campusPages.has(route)) throw Error("无效的校园页面");
+  return route;
+};
+// 作品播放小窗只播放当前校园服务内的视频；标题只当文本，不进入 HTML。
+function videoSource(src, base) {
+  let url, origin;
+  try {
+    url = new URL(String(src));
+    origin = new URL(String(base)).origin;
+  } catch {
+    throw Error("无效的视频地址");
+  }
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.origin !== origin)
+    throw Error("视频地址不在校园服务内");
+  if (url.href.length > 2048) throw Error("视频地址过长");
+  return url.href;
+}
+function videoTitle(value) {
+  const title = String(value || "")
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .trim()
+    .slice(0, 80);
+  return title || "社团作品";
+}
+// 小窗内容区跟随画面比例；超出屏幕时先收高度，再收宽度。
+function playerRatio(value) {
+  const ratio = Number(value);
+  if (!Number.isFinite(ratio) || ratio < 0.2 || ratio > 5) throw Error("无效的画面比例");
+  return ratio;
+}
+function playerSize(ratio, area = {}) {
+  const r = playerRatio(ratio);
+  const areaWidth = Math.max(360, Number(area.width) || 1440);
+  const areaHeight = Math.max(260, Number(area.height) || 900);
+  const maxWidth = Math.min(720, areaWidth - 80);
+  const maxHeight = Math.min(560, areaHeight - 120);
+  let width = r >= 1 ? Math.min(480, maxWidth) : Math.round(480 * r);
+  width = Math.max(220, Math.min(width, maxWidth));
+  let height = Math.round(width / r);
+  if (height > maxHeight) {
+    height = maxHeight;
+    width = Math.max(220, Math.round(height * r));
+  }
+  if (height < 124) height = 124;
+  return { width: Math.round(width), height: Math.round(height) };
+}
+function playerPosition(parent, size, workArea) {
+  const margin = 24;
+  const x0 = Number(workArea?.x ?? 0),
+    y0 = Number(workArea?.y ?? 0),
+    width = Number(workArea?.width) || 1440,
+    height = Number(workArea?.height) || 900;
+  const left = x0 + margin,
+    top = y0 + margin;
+  const right = x0 + width - size.width - margin,
+    bottom = y0 + height - size.height - margin;
+  let x = Number(parent?.x ?? 0) + Number(parent?.width ?? 0) - size.width - margin,
+    y = Number(parent?.y ?? 0) + Number(parent?.height ?? 0) - size.height - margin;
+  x = Math.min(Math.max(x, left), Math.max(left, right));
+  y = Math.min(Math.max(y, top), Math.max(top, bottom));
+  return { x: Math.round(x), y: Math.round(y) };
+}
+// 视频比例变化后窗口可能变大，把左上角拉回屏幕内。
+function clampPlayerPosition(position, size, workArea) {
+  const margin = 24;
+  const x0 = Number(workArea?.x ?? 0),
+    y0 = Number(workArea?.y ?? 0),
+    width = Number(workArea?.width) || 1440,
+    height = Number(workArea?.height) || 900;
+  const left = x0 + margin,
+    top = y0 + margin;
+  const x = Math.min(
+    Math.max(Number(position?.x ?? 0), left),
+    Math.max(left, x0 + width - size.width - margin),
+  );
+  const y = Math.min(
+    Math.max(Number(position?.y ?? 0), top),
+    Math.max(top, y0 + height - size.height - margin),
+  );
+  return { x: Math.round(x), y: Math.round(y) };
+}
 const fixed = {
   clubs: "/api/club/all",
   me: "/api/campus-social/me",
@@ -48,6 +132,15 @@ function resourcePath(key, a = {}) {
       ({ join: "/join", members: "/members", requests: "/join-requests" }[key] || "")
     );
   if (key === "conversation") return "/api/campus-social/conversations/" + account(a.peer);
+  if (key === "attachment")
+    return (
+      "/api/campus-social/conversations/" +
+      account(a.peer) +
+      "/messages/" +
+      uuid(a.message) +
+      "/files/" +
+      uuid(a.file)
+    );
   if (key === "key") return "/api/campus-social/keys/" + account(a.id);
   if (key === "replies") return "/api/campus-social/posts/" + uuid(a.id) + "/replies";
   if (key === "users")
@@ -231,4 +324,16 @@ function mutation(key, a = {}) {
   if (JSON.stringify(body).length > 150000) throw Error("内容太长");
   return { route, method, body, csrf };
 }
-module.exports = { PRODUCTION, LOCAL, resourcePath, mutation };
+module.exports = {
+  PRODUCTION,
+  LOCAL,
+  resourcePath,
+  mutation,
+  campusPage,
+  videoSource,
+  videoTitle,
+  playerRatio,
+  playerSize,
+  playerPosition,
+  clampPlayerPosition,
+};

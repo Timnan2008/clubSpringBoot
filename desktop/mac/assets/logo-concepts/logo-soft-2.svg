@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="title desc">
+  <title id="title">社团平台 Logo 方案二</title>
+  <desc id="desc">三个错位拼接的圆角模块，置于深色午夜蓝软件图标底座内。</desc>
+  <defs>
+    <!-- 可调色变量：方案二保持更开阔的负空间 -->
+    <style>
+      :root {
+        --base-black: #09090b;
+        --base-blue: #1e1b4b;
+        --blue-soft: #6b80c1;
+        --coral-soft: #d9788d;
+        --apricot-soft: #e5a06e;
+        --mist: #e2e8f0;
+      }
+    </style>
+    <linearGradient id="base-2" x1="4" y1="8" x2="96" y2="94" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#09090b"/>
+      <stop offset="0.56" stop-color="#14203e"/>
+      <stop offset="1" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="blue-2" x1="22" y1="34" x2="52" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8a9bd0"/>
+      <stop offset="1" stop-color="#5b70ad"/>
+    </linearGradient>
+    <linearGradient id="coral-2" x1="48" y1="20" x2="74" y2="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e68b9d"/>
+      <stop offset="1" stop-color="#ce6f84"/>
+    </linearGradient>
+    <linearGradient id="apricot-2" x1="40" y1="54" x2="70" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#efb382"/>
+      <stop offset="1" stop-color="#df9063"/>
+    </linearGradient>
+    <clipPath id="clip-2">
+      <rect x="2" y="2" width="96" height="96" rx="22"/>
+    </clipPath>
+  </defs>
+
+  <rect x="2" y="2" width="96" height="96" rx="22" fill="url(#base-2)"/>
+  <g clip-path="url(#clip-2)">
+    <path d="M2 24C13 9 30 2 49 2h31c10 0 16 6 16 16v10C82 15 67 10 48 10 29 10 13 15 2 24Z" fill="#ffffff" opacity="0.045"/>
+
+    <!-- 主结构：三块错位模块，中心留出清晰的呼吸空间 -->
+    <rect x="19" y="35" width="27" height="23" rx="7" fill="url(#blue-2)" transform="rotate(-12 32.5 46.5)"/>
+    <rect x="45" y="20" width="27" height="23" rx="7" fill="url(#coral-2)" transform="rotate(-12 58.5 31.5)"/>
+    <rect x="43" y="52" width="30" height="23" rx="7" fill="url(#apricot-2)" transform="rotate(14 58 63.5)"/>
+
+    <!-- 低透明度冷白交汇面：避免彩色模块过于跳脱 -->
+    <path d="M40 47c4-4 9-6 15-5 5 1 8 4 10 8-4-2-8-3-12-2-5 1-9 3-13 7Z" fill="#e2e8f0" opacity="0.16"/>
+  </g>
+  <rect x="2.5" y="2.5" width="95" height="95" rx="21.5" fill="none" stroke="#ffffff" stroke-opacity="0.14"/>
+</svg>

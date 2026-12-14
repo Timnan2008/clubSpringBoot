@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>社团平台 Logo 预览</title>
+  <style>
+    :root {
+      --bg: #f3f5f9;
+      --surface: #ffffff;
+      --surface-2: #eef1f6;
+      --ink: #152033;
+      --muted: #637089;
+      --hairline: rgba(21, 32, 51, .12);
+      --accent: #5c70ad;
+      --nav-dark: #171a27;
+      --nav-dark-2: #20243a;
+      --nav-ink: #eef2fa;
+      --shadow: 0 12px 28px rgba(16, 24, 40, .08);
+      --radius-lg: 22px;
+      --radius-md: 16px;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #10121b;
+      --surface: #171a27;
+      --surface-2: #20243a;
+      --ink: #edf1fa;
+      --muted: #aab5ca;
+      --hairline: rgba(226, 232, 240, .14);
+      --accent: #8fa1d5;
+      --shadow: 0 14px 30px rgba(0, 0, 0, .22);
+    }
+
+    * { box-sizing: border-box; }
+    html { min-width: 320px; background: var(--bg); }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+      line-height: 1.5;
+      transition: background-color 160ms ease, color 160ms ease;
+    }
+
+    .wrap { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 36px 0 24px;
+    }
+    .topbar h1 { margin: 0; font-size: clamp(24px, 3vw, 36px); line-height: 1.1; letter-spacing: -.03em; font-weight: 600; }
+    .topbar p { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+    .theme-toggle {
+      min-height: 40px;
+      padding: 0 16px;
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      cursor: pointer;
+      transition: background-color 160ms ease, border-color 160ms ease, transform 120ms ease;
+    }
+    .theme-toggle:hover { border-color: rgba(92,112,173,.55); }
+    .theme-toggle:active { transform: translateY(1px); }
+    .theme-toggle:focus-visible { outline: 3px solid rgba(92,112,173,.45); outline-offset: 2px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      padding-bottom: 48px;
+    }
+    .concept {
+      overflow: hidden;
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .concept__head { padding: 20px 20px 12px; }
+    .concept__head h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
+    .concept__head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .hero-icon {
+      display: grid;
+      place-items: center;
+      min-height: 250px;
+      padding: 24px;
+      background: var(--surface-2);
+    }
+    .hero-icon img { width: 190px; height: 190px; display: block; }
+
+    .lockup {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 20px;
+      border-top: 1px solid var(--hairline);
+    }
+    .lockup img { width: 40px; height: 40px; flex: 0 0 40px; }
+    .lockup strong { display: block; font-size: 16px; font-weight: 600; letter-spacing: -.015em; }
+    .lockup span { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+
+    .sizes {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 20px 20px;
+    }
+    .size { display: grid; justify-items: center; gap: 8px; min-width: 0; }
+    .size img { display: block; }
+    .size--128 img { width: 128px; height: 128px; }
+    .size--48 img { width: 48px; height: 48px; }
+    .size--16 img { width: 16px; height: 16px; }
+    .size span { color: var(--muted); font-size: 11px; }
+
+    .surfaces { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 20px 20px; }
+    .surface {
+      min-height: 124px;
+      padding: 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--hairline);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .surface--dark { background: var(--nav-dark); color: var(--nav-ink); }
+    .surface--light { background: #f8fafc; color: #172033; }
+    .surface__caption { font-size: 11px; opacity: .72; }
+    .surface__row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .surface__row img { width: 36px; height: 36px; flex: 0 0 36px; }
+    .surface__bars { display: grid; gap: 6px; flex: 1; }
+    .surface__bars i { display: block; height: 7px; border-radius: 999px; background: currentColor; opacity: .15; }
+    .surface__bars i:nth-child(2) { width: 76%; }
+    .surface__bars i:nth-child(3) { width: 52%; }
+
+    .credit { padding: 0 0 44px; color: var(--muted); font-size: 12px; }
+    .credit a { color: inherit; }
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 1fr; }
+      .hero-icon { min-height: 220px; }
+      .hero-icon img { width: 164px; height: 164px; }
+    }
+    @media (max-width: 520px) {
+      .wrap { width: min(100% - 32px, 420px); }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .theme-toggle { width: 100%; }
+      .surface { min-height: 112px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="wrap topbar">
+    <div>
+      <h1>社团平台 Logo 预览</h1>
+      <p>柔和蓝、珊瑚粉与杏橙的三款模块化图形方案</p>
+    </div>
+    <button class="theme-toggle" type="button" aria-pressed="false" data-theme-toggle>切换深色预览</button>
+  </header>
+
+  <main class="wrap grid" aria-label="Logo 方案">
+    <article class="concept">
+      <div class="concept__head"><h2>方案一 · 层叠模块</h2><p>斜向叠放，强调创造与连接</p></div>
+      <div class="hero-icon"><img src="logo-soft-1.svg" alt="层叠模块 Logo" width="190" height="190"></div>
+      <div class="lockup"><img src="logo-soft-1.svg" alt="" width="40" height="40"><div><strong>青浦世外 · 社团</strong><span>校园社团与活动平台</span></div></div>
+      <div class="sizes" aria-label="方案一尺寸预览">
+        <div class="size size--128"><img src="logo-soft-1.svg" alt="" width="128" height="128"><span>128px</span></div>
+        <div class="size size--48"><img src="logo-soft-1.svg" alt="" width="48" height="48"><span>48px</span></div>
+        <div class="size size--16"><img src="logo-soft-1.svg" alt="" width="16" height="16"><span>16px</span></div>
+      </div>
+      <div class="surfaces">
+        <div class="surface surface--dark"><span class="surface__caption">深色侧边栏</span><div class="surface__row"><img src="logo-soft-1.svg" alt="" width="36" height="36"><div class="surface__bars"><i></i><i></i><i></i></div></div></div>
+        <div class="surface surface--light"><span class="surface__caption">浅色页面</span><div class="surface__row"><img src="logo-soft-1.svg" alt="" width="36" height="36"><div class="surface__bars"><i></i><i></i><i></i></div></div></div>
+      </div>
+    </article>
+
+    <article class="concept">
+      <div class="concept__head"><h2>方案二 · 错位拼接</h2><p>留出呼吸空间，强调协作与节奏</p></div>
+      <div class="hero-icon"><img src="logo-soft-2.svg" alt="错位拼接 Logo" width="190" height="190"></div>
+      <div class="lockup"><img src="logo-soft-2.svg" alt="" width="40" height="40"><div><strong>青浦世外 · 社团</strong><span>校园社团与活动平台</span></div></div>
+      <div class="sizes" aria-label="方案二尺寸预览">
+        <div class="size size--128"><img src="logo-soft-2.svg" alt="" width="128" height="128"><span>128px</span></div>
+        <div class="size size--48"><img src="logo-soft-2.svg" alt="" width="48" height="48"><span>48px</span></div>
+        <div class="size size--16"><img src="logo-soft-2.svg" alt="" width="16" height="16"><span>16px</span></div>
+      </div>
+      <div class="surfaces">
+        <div class="surface surface--dark"><span class="surface__caption">深色侧边栏</span><div class="surface__row"><img src="logo-soft-2.svg" alt="" width="36" height="36"><div class="surface__bars"><i></i><i></i><i></i></div></div></div>
+        <div class="surface surface--light"><span class="surface__caption">浅色页面</span><div class="surface__row"><img src="logo-soft-2.svg" alt="" width="36" height="36"><div class="surface__bars"><i></i><i></i><i></i></div></div></div>
+      </div>
+    </article>
+
+    <article class="concept">
+      <div class="concept__head"><h2>方案三 · 开放折带</h2><p>开放轮廓，强调活动与流动</p></div>
+      <div class="hero-icon"><img src="logo-soft-3.svg" alt="开放折带 Logo" width="190" height="190"></div>
+      <div class="lockup"><img src="logo-soft-3.svg" alt="" width="40" height="40"><div><strong>青浦世外 · 社团</strong><span>校园社团与活动平台</span></div></div>
+      <div class="sizes" aria-label="方案三尺寸预览">
+        <div class="size size--128"><img src="logo-soft-3.svg" alt="" width="128" height="128"><span>128px</span></div>
+        <div class="size size--48"><img src="logo-soft-3.svg" alt="" width="48" height="48"><span>48px</span></div>
+        <div class="size size--16"><img src="logo-soft-3.svg" alt="" width="16" height="16"><span>16px</span></div>
+      </div>
+      <div class="surfaces">
+        <div class="surface surface--dark"><span class="surface__caption">深色侧边栏</span><div class="surface__row"><img src="logo-soft-3.svg" alt="" width="36" height="36"><div class="surface__bars"><i></i><i></i><i></i></div></div></div>
+        <div class="surface surface--light"><span class="surface__caption">浅色页面</span><div class="surface__row"><img src="logo-soft-3.svg" alt="" width="36" height="36"><div class="surface__bars"><i></i><i></i><i></i></div></div></div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="wrap credit">Logo 概念图形为原创 SVG 方案，颜色与尺寸均可在对应文件的 <code>&lt;defs&gt;</code> 中微调。</footer>
+
+  <script>
+    const root = document.documentElement;
+    const toggle = document.querySelector('[data-theme-toggle]');
+    const requestedTheme = new URLSearchParams(location.search).get('theme');
+    if (requestedTheme === 'dark') {
+      root.dataset.theme = 'dark';
+      toggle.setAttribute('aria-pressed', 'true');
+      toggle.textContent = '切换浅色预览';
+    }
+    toggle.addEventListener('click', () => {
+      const dark = root.dataset.theme !== 'dark';
+      root.dataset.theme = dark ? 'dark' : 'light';
+      toggle.setAttribute('aria-pressed', String(dark));
+      toggle.textContent = dark ? '切换浅色预览' : '切换深色预览';
+    });
+  </script>
+</body>
+</html>

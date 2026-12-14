@@ -17,6 +17,19 @@ await build({
   define: { "process.env.NODE_ENV": '"production"' },
 });
 
+// 作品视频小窗单独打包，避免主界面脚本进入播放器页面。
+await build({
+  absWorkingDir: root,
+  entryPoints: ["src/player.jsx"],
+  bundle: true,
+  outdir: "dist",
+  format: "iife",
+  minify: true,
+  sourcemap: false,
+  loader: { ".svg": "dataurl" },
+  define: { "process.env.NODE_ENV": '"production"' },
+});
+
 // Keep the registered files intact and resolve only the sources shipped for each frame.
 function threeUISources(files) {
   const registered = new Set(files);
@@ -89,7 +102,11 @@ await Promise.all([
   ]),
 ]);
 await copyFile("src/index.html", "dist/index.html");
+await copyFile("src/player.html", "dist/player.html");
+await copyFile("src/player.css", "dist/player.css");
 await copyFile("src/theme-boot.js", "dist/theme-boot.js");
+await copyFile("assets/brand/logo-dark.svg", "dist/logo-dark.svg");
+await copyFile("assets/brand/logo-light.svg", "dist/logo-light.svg");
 await copyFile("src/threeui/LICENSE", "dist/threeui-LICENSE.txt");
 await copyFile("src/threeui/FONT-LICENSES.md", "dist/threeui-FONT-LICENSES.md");
 console.log("客户端界面构建完成");

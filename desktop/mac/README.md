@@ -16,7 +16,7 @@ npm start
 - 外观：`src/Appearance.jsx`、`src/theme.css`；布局与交互：`src/workbench.css`、`src/Home.jsx`、`src/site/`。本机保存：`electron/appearance.cjs`。
 - 业务接口：`electron/client.cjs`、`electron/policy.cjs`。
 - Mac 打包：`npm run dist:mac`。
-- 规则检查：`npm test`；主要页面检查：`npm run test:app`；统一版检查：`npm run test:unified`；新界面检查：`npm run test:interface`；校园墙与私信排版检查：`npm run test:layout`。
+- 规则检查：`npm test`；主要页面检查：`npm run test:app`；统一版检查：`npm run test:unified`；新界面检查：`npm run test:interface`；校园墙与私信排版检查：`npm run test:layout`；作品视频小窗检查：`npm run test:player`。`npm run test:layout -- 1.5` 验证 150% 系统放大。
 
 所有界面在本地渲染；主进程通过固定 API 获取校园数据。没有远程网页窗口、iframe、webview，也不把 SSH / 数据库凭据放入客户端。密文聊天沿用原站协议，服务器仍保管恢复密钥并做内容检查，不表示服务器无法读取消息。
 

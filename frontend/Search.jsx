@@ -55,16 +55,18 @@ export default function Search({
           posts = postsResult.status === "fulfilled" ? postsResult.value.items || [] : [],
           people = peopleResult.status === "fulfilled" ? peopleResult.value : [];
         setItems([
-          ...matches,
-          ...(data?.data || []).slice(0, 3),
+          ...matches.map((item) => ({ ...item, kind: "club" })),
+          ...(data?.data || []).slice(0, 3).map((item) => ({ ...item, kind: "club" })),
           ...people.slice(0, 3).map((p) => ({
             id: "person-" + p.id,
+            kind: "person",
             name: realNames(p),
             person: p,
             path: "/page/user/home?account=" + p.id,
           })),
           ...(posts || []).slice(0, 3).map((p) => ({
             id: "post-" + p.id,
+            kind: "post",
             name: p.text.slice(0, 50),
             brief: t("校园帖子", "Campus post"),
             path: "/page/wall?keyword=" + encodeURIComponent(query.trim()) + "#post-" + p.id,
@@ -228,12 +230,15 @@ export default function Search({
                     "Search unavailable. Edit your query to retry.",
                   )
                 : items.length
-                  ? t("搜索结果", "Results")
+                  ? t(
+                      "全站搜索 · 社团 / 校园墙帖子 / 同学",
+                      "Site-wide · clubs / wall posts / people",
+                    )
                   : desktopSearch
                     ? t("没有匹配结果", "No matching results")
                     : t(
-                        "暂时没有匹配的社团，试试其他关键词",
-                        "No clubs found. Try another keyword.",
+                        "全站没有匹配结果，试试其他关键词",
+                        "Nothing matched across the site. Try another keyword.",
                       )}
           </div>
           <div
@@ -260,6 +265,13 @@ export default function Search({
                   >
                     <span className="club-search-monogram">{(item.name || "C").slice(0, 1)}</span>
                     <span>
+                      <span className={"club-search-scope is-" + (item.kind || "club")}>
+                        {item.kind === "post"
+                          ? t("校园墙 · 帖子", "Wall · post")
+                          : item.kind === "person"
+                            ? t("同学", "Person")
+                            : t("社团", "Club")}
+                      </span>
                       {item.person ? (
                         <PersonIdentity person={item.person} english={en} query={query} />
                       ) : (
@@ -279,12 +291,20 @@ export default function Search({
               })}
           </div>
           {items.length > 0 && status === "ready" && (
-            <a
-              className="club-search-all"
-              href={"/page/search?" + new URLSearchParams({ keyword: query.trim() })}
-            >
-              {t("查看全部结果", "View all results")} →
-            </a>
+            <div className="club-search-more">
+              <a
+                className="club-search-all"
+                href={"/page/search?" + new URLSearchParams({ keyword: query.trim() })}
+              >
+                {t("在社团目录里看全部（仅社团）", "See all clubs in the directory")} →
+              </a>
+              <a
+                className="club-search-all is-wall"
+                href={"/page/wall?" + new URLSearchParams({ keyword: query.trim() })}
+              >
+                {t("只看校园墙的帖子", "Only wall posts")} →
+              </a>
+            </div>
           )}
         </div>
       )}

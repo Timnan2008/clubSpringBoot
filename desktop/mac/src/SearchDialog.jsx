@@ -11,7 +11,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { Modal } from "./components";
-import { categories } from "./data";
+import { categories, imageURL } from "./data";
 import { clubVisualMotif, clubVisualTheme } from "./clubVisualTheme";
 import { ClubMotifIcon } from "./ClubOrnaments";
 import { useUI } from "./ui";
@@ -109,22 +109,46 @@ function ResultTitle({ title, query }) {
   );
 }
 
-function SearchResultIcon({ result, size }) {
-  if (result.type === "club") {
+function ClubLogo({ club, base, size, fallbackMotif }) {
+  const [failed, setFailed] = useState(false);
+  const source = imageURL(club?.clubItem, base);
+  if (!source || failed)
     return (
       <ClubMotifIcon
-        motif={clubVisualMotif(result.value, result.topic)}
+        motif={fallbackMotif}
         size={size}
         weight="duotone"
         aria-hidden="true"
       />
     );
+  return (
+    <img
+      className="search-club-logo"
+      src={source}
+      alt=""
+      width={size}
+      height={size}
+      loading="eager"
+      decoding="async"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+function SearchResultIcon({ result, size, base }) {
+  if (result.type === "club") {
+    return <ClubLogo
+      club={result.value}
+      base={base}
+      size={size}
+      fallbackMotif={clubVisualMotif(result.value, result.topic)}
+    />;
   }
   const Icon = resultIcons[result.type];
   return <Icon size={size} weight="duotone" aria-hidden="true" />;
 }
 
-function SearchPreview({ result }) {
+function SearchPreview({ result, base }) {
   const description =
     result.type === "club"
       ? result.value.sortDescription || result.value.clubNameEn
@@ -137,7 +161,7 @@ function SearchPreview({ result }) {
       <div className="search-preview-art" aria-hidden="true">
         <span className="search-art-orbit" />
         <span className="search-art-spark" />
-        <SearchResultIcon result={result} size={54} />
+        <SearchResultIcon result={result} size={54} base={base} />
       </div>
       <div className="search-preview-copy">
         <span className="search-preview-type">{result.detail}</span>
@@ -198,6 +222,7 @@ export default function SearchDialog({ data, onClose, onClub, onDetail }) {
   const listRef = useRef(null);
   const firstCardRef = useRef(null);
   const listId = useId();
+  const hintId = `${listId}-hints`;
   const [query, setQuery] = useState("");
   const [scope, setScope] = useState("all");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -272,6 +297,12 @@ export default function SearchDialog({ data, onClose, onClub, onDetail }) {
 
   function handleKeys(event) {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    // Esc 在搜索里就是“返回”：关掉搜索，焦点回到打开它的按钮
+    if (event.key === "Escape") {
+      event.preventDefault();
+      onClose();
+      return;
+    }
     if (event.key === "ArrowDown" && firstCardRef.current) {
       event.preventDefault();
       firstCardRef.current.focus();
@@ -288,15 +319,25 @@ export default function SearchDialog({ data, onClose, onClub, onDetail }) {
       event.preventDefault();
       const direction = event.key === "ArrowDown" ? 1 : -1;
       setActiveIndex((selectedIndex + direction + results.length) % results.length);
+      return;
     }
     if (event.key === "Enter") {
+      // 焦点在按钮（范围切换、清空）上时让按钮自己响应，避免同时打开结果
+      if (event.target instanceof HTMLElement && event.target.tagName === "BUTTON") return;
       event.preventDefault();
       openResult(results[selectedIndex]);
     }
   }
 
   return (
-    <Modal title="搜索校园" onClose={onClose} className="search-dialog" initialFocusRef={inputRef}>
+    <Modal
+      title="搜索校园"
+      onClose={onClose}
+      className="search-dialog"
+      initialFocusRef={inputRef}
+      returnFocus={() => document.querySelector("[data-search-trigger]")}
+    >
+      <div className="search-shell" onKeyDown={handleKeys}>
       <span className="search-heading-ornament" aria-hidden="true">
         <Sparkle weight="fill" />
         <Sparkle weight="duotone" />
@@ -311,11 +352,12 @@ export default function SearchDialog({ data, onClose, onClub, onDetail }) {
           aria-expanded={results.length > 0}
           aria-controls={results.length > 0 ? listId : undefined}
           aria-activedescendant={selectedIndex >= 0 ? `${listId}-${selectedIndex}` : undefined}
+          aria-describedby={hintId}
+          aria-keyshortcuts="ArrowUp ArrowDown Enter Escape"
           placeholder="搜索社团、日程和公告"
           spellCheck={false}
           value={query}
           onChange={(event) => updateQuery(event.target.value)}
-          onKeyDown={handleKeys}
         />
         {query && (
           <button
@@ -408,7 +450,7 @@ export default function SearchDialog({ data, onClose, onClub, onDetail }) {
                         onClick={() => openResult(result)}
                       >
                         <span className="search-result-icon">
-                          <SearchResultIcon result={result} size={18} />
+                          <SearchResultIcon result={result} size={18} base={data.info?.baseURL} />
                         </span>
                         <span className="search-result-copy">
                           <strong>
@@ -449,9 +491,18 @@ export default function SearchDialog({ data, onClose, onClub, onDetail }) {
                 </div>
               )}
             </div>
-            {selected && <SearchPreview key={selected.key} result={selected} />}
+            {selected && <SearchPreview key={selected.key} result={selected} base={data.info?.baseURL} />}
           </div>
         )}
+      </div>
+      <p className="search-hints" id={hintId}>
+        <kbd>↑</kbd>
+        <kbd>↓</kbd> 选择
+        <span aria-hidden="true">·</span>
+        <kbd>Enter</kbd> 打开
+        <span aria-hidden="true">·</span>
+        <kbd>Esc</kbd> 返回
+      </p>
       </div>
     </Modal>
   );

@@ -135,7 +135,7 @@ async function api(path = "", options = {}) {
     );
   return data;
 }
-function BookingSlot({ slot, date, time, onSelect }) {
+function BookingSlot({ slot, date, time, onSelect, showTime }) {
   const label = !slot
     ? tx("未开放", "Closed")
     : slot.mine
@@ -155,8 +155,9 @@ function BookingSlot({ slot, date, time, onSelect }) {
           : "";
   const content = (
     <>
+      {showTime && <em className="booking-slot-time">{time}</em>}
       <span className="booking-slot-label">{label}</span>
-      <small title={detail}>{detail || "\u00a0"}</small>
+      <small title={detail}>{detail !== label ? detail || "\u00a0" : "\u00a0"}</small>
     </>
   );
   return slot?.canBook ? (
@@ -356,8 +357,8 @@ function BookingDialog({ cell, data, onClose, onSaved }) {
               <h3>{tx("预约须知", "Court-use rules")}</h3>
               <p>
                 {tx(
-                  "每场使用 20 分钟。可预约时段：周一至周四 11:30–12:50、16:30–18:30；周五仅 11:30–12:50。学生预约开放时间：周六、周日 13:00–19:00，预约的是下周这些场地。教师每周最多挂起 3 次。请按时使用场地，不得恶意占场或预约后无故缺席。违规将被禁止预约三楼场地。开始前可在「我的预约」取消。",
-                  "Each booking is 20 minutes. Bookable slots: Mon–Thu 11:30–12:50 and 16:30–18:30; Friday 11:30–12:50 only. Student booking is open Saturday and Sunday 13:00–19:00 for next week's courts. Teachers may pending up to 3 times per week. Use the court on time. Deliberately holding slots or failing to attend may result in a booking ban. You can cancel from My bookings before the slot starts.",
+                  "每场使用 20 分钟。可预约时段：周一至周四 11:30–12:50、16:30–18:30；周五 11:30–12:50、15:10–16:50；周六、周日 13:00–19:00。学生可随时预约下周的开放时段。教师每周最多挂起 3 次。请按时使用场地，不得恶意占场或预约后无故缺席。违规将被禁止预约三楼场地。开始前可在「我的预约」取消。",
+                  "Each booking is 20 minutes. Bookable slots: Mon–Thu 11:30–12:50 and 16:30–18:30; Friday 11:30–12:50 and 15:10–16:50; Saturday and Sunday 13:00–19:00. Students may book next week's open slots at any time. Teachers may pending up to 3 times per week. Use the court on time. Deliberately holding slots or failing to attend may result in a booking ban. You can cancel from My bookings before the slot starts.",
                 )}
               </p>
               {data.calendar.teacher && (
@@ -476,8 +477,8 @@ function Booking() {
             <h1>{tx("羽毛球场预约", "Book a badminton court")}</h1>
             <p>
               {tx(
-                "可预约时段：周一至周四 11:30–12:50、16:30–18:30；周五仅 11:30–12:50。学生预约开放时间：周六、周日 13:00–19:00。教师每周最多挂起 3 次。",
-                "Bookable slots: Mon–Thu 11:30–12:50 and 16:30–18:30; Friday 11:30–12:50 only. Student booking opens Saturday and Sunday 13:00–19:00. Teachers may pending 3 times per week.",
+                "可预约：周一至周四 11:30–12:50、16:30–18:30；周五 11:30–12:50、15:10–16:50；周六、周日 13:00–19:00。教师每周最多挂起 3 次。",
+                "Bookable: Mon–Thu 11:30–12:50 and 16:30–18:30; Friday 11:30–12:50 and 15:10–16:50; Saturday and Sunday 13:00–19:00. Teachers may pending up to 3 times per week. Teachers may pending 3 times per week.",
               )}
             </p>
           </div>
@@ -550,64 +551,48 @@ function Booking() {
                       "Select an available slot to book · Manage existing reservations in My bookings",
                     )}
                   </p>
-                  <div
-                    className="booking-table-scroll"
-                    tabIndex={0}
-                    aria-label={tx(
-                      "预约时间表，可左右滚动",
-                      "Booking timetable, scroll horizontally",
-                    )}
-                  >
-                    <table>
-                      <thead>
-                        <tr>
-                          <th scope="col">{tx("时间", "Time")}</th>
-                          {calendar.dates.map((date) => (
-                            <th scope="col" key={date}>
+                  <div className="booking-days">
+                    {calendar.dates.map((date) => {
+                      const dayCells = calendar.cells
+                        .filter(
+                          (item) =>
+                            item.courtId === court.id &&
+                            new Date((item.start + 28800) * 1000).toISOString().slice(0, 10) ===
+                              date,
+                        )
+                        .sort((a, b) => a.start - b.start);
+                      const open = dayCells.filter((item) => item.canBook).length;
+                      return (
+                        <section className="booking-day" key={date}>
+                          <h3>
+                            <span className="booking-day-date">
                               {dateText(Date.parse(date + "T00:00:00+08:00") / 1000)}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {calendar.times.map((time) => (
-                          <tr key={time}>
-                            <th scope="row">
-                              {time}
-                              <small>
-                                {policy.slotMinutes}
-                                {tx(" 分钟", " min")}
-                              </small>
-                            </th>
-                            {calendar.dates.map((date) => {
-                              const start = Date.parse(date + "T" + time + ":00+08:00") / 1000;
-                              const slot = calendar.cells.find(
-                                (item) => item.courtId === court.id && item.start === start,
-                              );
-                              return (
-                                <td
-                                  key={date}
-                                  className={
-                                    slot?.mine
-                                      ? "is-mine"
-                                      : slot?.status === "confirmed"
-                                        ? "is-taken"
-                                        : ""
-                                  }
-                                >
-                                  <BookingSlot
-                                    slot={slot}
-                                    date={date}
-                                    time={time}
-                                    onSelect={setCell}
-                                  />
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                            </span>
+                            <small>
+                              {open > 0
+                                ? tx(`${open} 个空位`, `${open} open`)
+                                : tx("已约满", "Full")}
+                            </small>
+                          </h3>
+                          <div className="booking-day-slots">
+                            {dayCells.length === 0 ? (
+                              <p className="booking-day-empty">{tx("这天不开放", "Closed")}</p>
+                            ) : (
+                              dayCells.map((slot) => (
+                                <BookingSlot
+                                  key={slot.start}
+                                  slot={slot}
+                                  date={date}
+                                  time={timeText(slot.start)}
+                                  onSelect={setCell}
+                                  showTime
+                                />
+                              ))
+                            )}
+                          </div>
+                        </section>
+                      );
+                    })}
                   </div>
                 </section>
               ))

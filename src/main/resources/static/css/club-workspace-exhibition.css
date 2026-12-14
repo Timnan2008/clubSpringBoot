@@ -1,0 +1,10 @@
+.ws-exhibition-link {
+  display: table;
+  margin: .8rem auto;
+  padding: .4rem .85rem;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  color: inherit;
+  font-weight: 600;
+  text-underline-offset: .2em;
+}

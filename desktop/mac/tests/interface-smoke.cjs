@@ -10,6 +10,12 @@ const clubs = [
   { id: 3, clubName: "社区服务社", clubClass: "service" },
   { id: 4, clubName: "合唱社", clubNameEn: "Phonology Choir", clubClass: "creativity" },
   { id: 5, clubName: "足球社", clubNameEn: "Football Club", clubClass: "activity" },
+  // 列表要长到可以滚动，才能检查「从列表中部进详情再返回」
+  ...Array.from({ length: 8 }, (_, index) => ({
+    id: 6 + index,
+    clubName: `校园服务社 ${index + 1}`,
+    clubClass: "service",
+  })),
 ].map((club) => ({ ...club, clubItem: "/media/images/WFL-logo.png" }));
 (async () => {
   const app = await electron.launch({
@@ -24,7 +30,7 @@ const clubs = [
   const page = await app.firstWindow(),
     errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const nav = (name) => page.locator("nav").getByRole("button", { name, exact: true }),
+  const nav = (name) => page.locator(".sidebar nav").getByRole("button", { name, exact: true }),
     button = (name) => page.getByRole("button", { name, exact: true });
   const shot = async (name) => {
     await page.waitForTimeout(300);
@@ -101,7 +107,27 @@ const clubs = [
     }
     await checkHero("light", "home-light");
     assert.equal(await page.locator(".overview-strip,.status-footer,.wall-aside").count(), 0);
-    await nav("服务类社团").click();
+    // 最小窗口 920×680：首屏必须能看到评选入口和至少一个常用入口
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(920, 680));
+    await nav("首页").click();
+    await page.locator(".home-award").waitFor();
+    const firstScreen = await page.evaluate(() => {
+      const content = document.querySelector(".content").getBoundingClientRect();
+      const box = (selector) => document.querySelector(selector)?.getBoundingClientRect();
+      const inside = (rect) =>
+        !!rect && rect.top >= content.top - 1 && rect.bottom <= content.bottom + 1;
+      return {
+        award: inside(box(".home-award .button")),
+        shortcut: inside(box(".home-shortcuts button")),
+        hero: Math.round(box(".site-home-hero").height),
+      };
+    });
+    assert.ok(firstScreen.award && firstScreen.shortcut, JSON.stringify(firstScreen));
+    assert.ok(firstScreen.hero <= 170, JSON.stringify(firstScreen));
+    await shot("home-min-window");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 940));
+    await nav("发现社团").click();
+    await page.locator(".catalog-filters").getByRole("button", { name: "服务", exact: true }).click();
     // Layout checks don't need the lazy-loaded covers outside the viewport.
     const card = page.locator(".club-card").first();
     await card.waitFor({ state: "visible" });
@@ -143,7 +169,7 @@ const clubs = [
       .locator(".catalog-filters")
       .getByRole("button", { name: "全部社团", exact: true })
       .click();
-    await page.getByRole("textbox", { name: "搜索社团", exact: true }).fill("编程");
+    await page.getByRole("textbox", { name: "按社团名称筛选", exact: true }).fill("编程");
     await page.locator(".club-card").focus();
     await page.keyboard.press("Enter");
     await page.locator(".club-hero").waitFor();
@@ -159,6 +185,38 @@ const clubs = [
     await page.waitForTimeout(650);
     assert.equal(await pixels.getAttribute("aria-pressed"), "false");
     await shot("club-detail");
+    // 从列表中部进详情再返回：筛选、关键词和滚动位置都要回到原处
+    await page.locator(".back-button").click();
+    await page.locator(".club-card").first().waitFor();
+    assert.equal(
+      await page.getByRole("textbox", { name: "按社团名称筛选", exact: true }).inputValue(),
+      "编程",
+    );
+    await page.getByRole("button", { name: "清除筛选", exact: true }).click();
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1000, 720));
+    const middle = await page.locator(".content").evaluate((e) => {
+      e.scrollTop = Math.round((e.scrollHeight - e.clientHeight) / 2);
+      return e.scrollTop;
+    });
+    const middleIndex = await page.evaluate(() => {
+      const box = document.querySelector(".content").getBoundingClientRect();
+      return [...document.querySelectorAll(".club-card")].findIndex((card) => {
+        const rect = card.getBoundingClientRect();
+        return rect.top >= box.top + 8 && rect.bottom <= box.bottom - 8;
+      });
+    });
+    assert.ok(middle > 100 && middleIndex > 0, JSON.stringify({ middle, middleIndex }));
+    await page.locator(".club-card").nth(middleIndex).click();
+    await page.locator(".back-button").click();
+    await page.locator(".club-card").first().waitFor();
+    await page.waitForTimeout(250);
+    const restoredScroll = await page.locator(".content").evaluate((e) => e.scrollTop);
+    assert.ok(
+      Math.abs(restoredScroll - middle) <= 40,
+      JSON.stringify({ middle, restoredScroll, middleIndex }),
+    );
+    await shot("browse-restore");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 940));
     await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
     const search = page.getByRole("dialog", { name: "搜索校园" });
     const searchInput = search.getByRole("combobox");
@@ -245,7 +303,8 @@ const clubs = [
     await checkHero("dark", "home-system-dark");
     await nav("设置").click();
     await button("深色外观").click();
-    await nav("服务类社团").click();
+    await nav("发现社团").click();
+    await page.locator(".catalog-filters").getByRole("button", { name: "服务", exact: true }).click();
     await shot("service-dark");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.locator(".club-card").first().hover();
@@ -280,7 +339,8 @@ const clubs = [
     await nav("首页").click();
     assert.equal(await page.locator(".darkveil-canvas").count(), 0);
     await checkHero("light", "home-light-reduced", true);
-    await nav("服务类社团").click();
+    await nav("发现社团").click();
+    await page.locator(".catalog-filters").getByRole("button", { name: "服务", exact: true }).click();
     for (const width of [1280, 1000]) {
       await app.evaluate(
         ({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setSize(width, 820),

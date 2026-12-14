@@ -3,19 +3,22 @@ import hashlib,json,subprocess,datetime,argparse,shlex
 parser=argparse.ArgumentParser(description="Upload and atomically replace the main site JAR with backup and rollback.")
 parser.add_argument("--host",required=True,help="SSH destination such as root@your-server")
 parser.add_argument("--identity",help="Optional SSH private key path; never commit the key")
+parser.add_argument("--sudo", action="store_true", help="Use passwordless sudo on the deployment host")
 args=parser.parse_args()
 R=Path(__file__).resolve().parents[1]
 release=datetime.datetime.now().strftime('%Y%m%d-%H%M%S')+'-site-release'
 ssh=['ssh','-o','BatchMode=yes','-o','ConnectTimeout=10','-o','ServerAliveInterval=10','-o','ServerAliveCountMax=3']+(['-i',args.identity] if args.identity else [])+[args.host]
+remote_command=ssh+(["sudo","-n"] if args.sudo else [])
+rsync_options=["--rsync-path=sudo -n rsync"] if args.sudo else []
 jar=R/'target/formal_club-0.0.1-SNAPSHOT.jar'
-cfg={'release':release,'old':subprocess.check_output(ssh+['sha256sum','/opt/club-app/formal_club3.0.jar'],text=True).split()[0],'new':hashlib.sha256(jar.read_bytes()).hexdigest()}
+cfg={'release':release,'old':subprocess.check_output(remote_command+['sha256sum','/opt/club-app/formal_club3.0.jar'],text=True).split()[0],'new':hashlib.sha256(jar.read_bytes()).hexdigest()}
 stage='/opt/club-app/staging/'+release
 
-subprocess.run(ssh+['mkdir','-p',stage],check=True)
-subprocess.run(ssh+['cp','/opt/club-app/formal_club3.0.jar',stage+'/app.jar'],check=True)
+subprocess.run(remote_command+['mkdir','-p',stage],check=True)
+subprocess.run(remote_command+['cp','/opt/club-app/formal_club3.0.jar',stage+'/app.jar'],check=True)
 for attempt in range(3):
- result=subprocess.run(['rsync','-acz','--inplace','--timeout=45','-e',shlex.join(ssh[:-1]),str(jar),args.host+':'+stage+'/app.jar'])
- check=subprocess.run(ssh+['sha256sum',stage+'/app.jar'],capture_output=True,text=True)
+ result=subprocess.run(['rsync','-acz','--inplace','--timeout=45','-e',shlex.join(ssh[:-1]),*rsync_options,str(jar),args.host+':'+stage+'/app.jar'])
+ check=subprocess.run(remote_command+['sha256sum',stage+'/app.jar'],capture_output=True,text=True)
  if check.returncode==0 and check.stdout.split()[0]==cfg['new']:break
 else:raise RuntimeError('Upload incomplete; staged jar retained')
 
@@ -51,5 +54,5 @@ try:
 except BaseException:
  shutil.copy2(backup/jar.name,jar);subprocess.run(['systemctl','restart','club-app'],check=True);ready();print('Restored previous release',flush=True);raise
 '''
-subprocess.run(ssh+['python3','-'],input='cfg='+repr(cfg)+'\n'+remote,text=True,check=True)
+subprocess.run(remote_command+['python3','-'],input='cfg='+repr(cfg)+'\n'+remote,text=True,check=True)
 print(json.dumps(cfg,indent=2))

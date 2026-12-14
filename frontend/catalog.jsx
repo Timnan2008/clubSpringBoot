@@ -1,6 +1,3 @@
-import Avatar from "./Avatar";
-import { ArrowUpRight } from "@phosphor-icons/react";
-import PersonIdentity, { realNames, postName } from "./PersonIdentity";
 import React, { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import CardNav from "./CardNav";
@@ -111,38 +108,7 @@ function Catalog() {
     [category, setCategory] = useState(host.dataset.category || "");
 
   const detail = host.dataset.mode === "detail";
-  const [posts, setPosts] = useState([]),
-    [people, setPeople] = useState([]),
-    [leaders, setLeaders] = useState({});
-  useEffect(() => {
-    if (detail || !query.trim() || host.dataset.authenticated !== "true") {
-      setPosts([]);
-      setPeople([]);
-      return;
-    }
-    const c = new AbortController();
-    const timer = setTimeout(
-      () =>
-        Promise.all([
-          fetch("/api/campus-social/posts?" + new URLSearchParams({ keyword: query.trim() }), {
-            signal: c.signal,
-          }).then((r) => (r.ok ? r.json() : { items: [] })),
-          fetch("/api/campus-social/users?" + new URLSearchParams({ keyword: query.trim() }), {
-            signal: c.signal,
-          }).then((r) => (r.ok ? r.json() : [])),
-        ])
-          .then(([posts, users]) => {
-            setPosts(posts.items);
-            setPeople(users);
-          })
-          .catch(() => {}),
-      250,
-    );
-    return () => {
-      clearTimeout(timer);
-      c.abort();
-    };
-  }, [query]);
+  const [leaders, setLeaders] = useState({});
   const [account, setAccount] = useState(null),
     [items, setItems] = useState([]),
     [club, setClub] = useState(null),
@@ -389,6 +355,16 @@ function Catalog() {
               </button>
             )}
           </form>
+          <p className="catalog-search-scope" role="note">
+            <span>
+              {tx("搜索范围：社团目录，只返回社团", "Scope: club directory — clubs only")}
+            </span>
+            {query.trim() && (
+              <a href={"/page/wall?" + new URLSearchParams({ keyword: query.trim() })}>
+                {tx("同一关键词去校园墙搜", "Search the wall for the same word")}
+              </a>
+            )}
+          </p>
           <div className="catalog-filters" aria-label={tx("社团类别", "Club category")}>
             {categories.map(([id, zh, english]) => (
               <button key={id} aria-pressed={category === id} onClick={() => setCategory(id)}>
@@ -399,36 +375,6 @@ function Catalog() {
               <AnimatedNumber value={filtered.length} /> {tx("个社团", "clubs")}
             </span>
           </div>
-          {people.length > 0 && (
-            <section className="catalog-post-results catalog-people-results">
-              <h2>{tx("校园用户", "Campus members")}</h2>
-              {people.map((p) => (
-                <a href={"/page/user/home?account=" + p.id} key={p.id}>
-                  <Avatar person={p} />
-                  <PersonIdentity person={p} query={query} />
-                  <ArrowUpRight size={18} />
-                </a>
-              ))}
-            </section>
-          )}
-          {posts.length > 0 && (
-            <section className="catalog-post-results">
-              <h2>{tx("校园帖子", "Campus posts")}</h2>
-              {posts.map((p) => (
-                <a
-                  key={p.id}
-                  href={"/page/wall?keyword=" + encodeURIComponent(query) + "#post-" + p.id}
-                >
-                  {p.anonymous ? (
-                    <small>{tx("匿名同学", "Anonymous")}</small>
-                  ) : (
-                    <PersonIdentity person={p.author} query={query} />
-                  )}
-                  <p>{p.text.slice(0, 200)}</p>
-                </a>
-              ))}
-            </section>
-          )}
           <div className="club-grid">
             {filtered.map((c, i) => (
               <a className="club-tile" href={`/page/clubs/${c.id}`} key={c.id}>

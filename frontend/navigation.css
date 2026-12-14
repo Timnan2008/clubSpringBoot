@@ -194,6 +194,38 @@
   border-top: 1px solid #f2ecf7;
   margin-top: 4px;
 }
+.club-search-more {
+  display: grid;
+  gap: 2px;
+}
+.club-search-more .club-search-all + .club-search-all {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 2px;
+}
+.club-search-more .club-search-all.is-wall {
+  color: #6d7f9c;
+}
+/* 结果类型：让「全站」里每条结果都标明出处 */
+.club-search-scope {
+  display: inline-block;
+  margin-bottom: 3px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  background: #efe6f6;
+  color: #7b5a94;
+}
+.club-search-scope.is-post {
+  background: #e7eef8;
+  color: #567094;
+}
+.club-search-scope.is-person {
+  background: #eaf3ea;
+  color: #4f7558;
+}
 .club-search button:focus-visible {
   outline: 2px solid #9673b1;
   outline-offset: 3px;

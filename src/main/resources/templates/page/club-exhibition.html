@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" type="image/svg+xml" href="/brand/logo-light.svg" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/svg+xml" href="/brand/logo-dark.svg" media="(prefers-color-scheme: dark)" />
+    <link rel="stylesheet" href="/javascript/darkveil/home.css?v=20260912-25" />
+    <script defer src="/javascript/darkveil/home.js?v=20260912-25"></script>
+    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261214-1" />
+    <link rel="stylesheet" href="/css/exhibition-gallery.css?v=20261208-2" />
+    <script type="module" src="/javascript/club-exhibition.js?v=20261208-2"></script>
+    <title>优秀社长评选 · 青浦世外社团</title>
+  </head>
+  <body>
+    <div class="exhibition-backdrop" aria-hidden="true">
+      <div id="darkveil-background"></div>
+    </div>
+    <main id="exhibition" th:data-token="${token}">
+      <nav class="exhibition-nav" aria-label="网站导航">
+        <a class="brand" href="/">
+          <img class="brand-mark" src="/other%20photo/WFL-crest.svg" alt="" width="26" height="33" />
+          <span>社团官网</span>
+        </a>
+        <a
+          class="nav-action"
+          th:if="${!loggedIn && phase != 'SUBMISSION'}"
+          href="/page/user/login?next=%2Fpage%2Fclub-exhibition"
+          >登录校园账号</a
+        >
+        <a class="nav-action" th:if="${!manageable.isEmpty()}" href="/page/club/workspace"
+          >社团工作台</a
+        >
+      </nav>
+
+      <header>
+        <h1>优秀社长评选</h1>
+        <p th:switch="${phase}">
+          <span th:case="'UPCOMING'"
+                th:text="${submissionStart} + '开放投稿，' + ${deadline} + '当天仍可提交（北京时间）'"></span>
+          <span th:case="'SUBMISSION'" th:text="'作品征集中 · ' + ${deadline} + '当天仍可提交（北京时间）'"
+            >作品征集中</span
+          >
+          <span th:case="'REVIEW'" >作品征集已结束。</span>
+          <span th:case="'VOTING'">点赞进行中 · 每个学生账号可为一份作品点赞</span>
+          <span th:case="'RESULTS'">点赞已结束</span>
+        </p>
+        <p
+          th:if="${phase == 'UPCOMING' || phase == 'SUBMISSION' || phase == 'REVIEW'}"
+          th:text="${votingStart} + '公开作品并开放点赞，' + ${votingDeadline} + '截止（北京时间）'"
+        ></p>
+      </header>
+
+      <section
+        class="panel submission-access"
+        th:if="${phase == 'SUBMISSION' && !loggedIn}"
+        aria-labelledby="submission-access-title"
+      >
+        <h2 id="submission-access-title">提交社团展示作品</h2>
+        <p>登录后可提交作品。没有账号的同学，按页面提示注册即可。</p>
+        <a class="submission-login" href="/page/user/login?next=%2Fpage%2Fclub-exhibition"
+          >登录或注册</a
+        >
+      </section>
+
+      <section
+        class="panel"
+        th:if="${phase == 'SUBMISSION' && !choices.isEmpty()}"
+        aria-labelledby="submission-title"
+      >
+        <h2 id="submission-title">提交社团展示作品</h2>
+        <p>每个社团提交一份约 3 分钟的作品。重新提交会替换原稿并重新审核。</p>
+        <form
+          action="/api/club-exhibition/submission"
+          method="post"
+          enctype="multipart/form-data"
+          data-upload
+          data-action
+          novalidate
+        >
+          <fieldset class="upload-fields">
+            <label
+              >社团
+              <select name="club" required>
+                <option value="" selected disabled>请选择社团</option>
+                <option
+                  th:each="club : ${choices}"
+                  th:value="${club.id}"
+                  th:text="${club.clubName}"
+                ></option>
+              </select>
+            </label>
+            <label class="upload-field">
+              <strong>选择作品文件</strong>
+              <input name="file" type="file" required />
+              <small>支持任意文件格式。教师和管理员可下载原文件。</small>
+            </label>
+          </fieldset>
+          <div class="upload-progress" data-upload-progress hidden>
+            <div
+              class="upload-progress__bar"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              data-upload-bar
+            >
+              <span data-upload-fill></span>
+            </div>
+            <p class="upload-progress__meta">
+              <span data-upload-name>尚未选择文件</span>
+              <span data-upload-percent>0%</span>
+            </p>
+          </div>
+          <div class="upload-actions">
+            <button type="submit" data-upload-submit>提交作品</button>
+            <button type="button" class="upload-retry" data-upload-retry hidden>重试上传</button>
+          </div>
+        </form>
+      </section>
+
+      <section
+        class="panel"
+        th:if="${!staff && !ownEntries.isEmpty()}"
+        aria-labelledby="submitted-title"
+      >
+        <h2 id="submitted-title">投稿记录</h2>
+        <ul class="submission-list">
+          <li th:each="entry : ${ownEntries}">
+            <strong th:text="${entry.clubName()}"></strong>
+            <span
+              class="state-chip"
+              th:classappend="${entry.approved()} ? 'is-approved' : 'is-pending'"
+              th:text="${entry.approved() ? '审核通过' : '待审核'}"
+            ></span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="panel" th:if="${staff}" aria-labelledby="admin-title">
+        <h2 id="admin-title" th:text="${mayReview ? '评选管理' : '作品预览'}">作品预览</h2>
+        <p th:if="${manager && phase == 'VOTING'}">按作品查看点赞人。添加和撤销会直接更新对应学生账号的点赞状态。</p>
+        <p th:if="${manager && phase == 'RESULTS'}">点赞已截止，可查看票数和名单。</p>
+        <p th:if="${entries.isEmpty()}">还没有收到作品。</p>
+        <ul th:if="${!entries.isEmpty()}">
+          <li th:each="entry : ${entries.values()}"
+              th:with="voters=${manager ? votersByClub.get(entry.club()) : null}">
+            <strong th:text="${entry.clubName()}"></strong>
+            <a th:if="${canDownload && entry.fileFormat().onlinePreview()}"
+               th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}">查看作品</a>
+            <a th:if="${canDownload}"
+               th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()},download=true)}">下载作品</a>
+            <span th:text="${entry.approved() ? ' · 审核通过' : ' · 待审核'}"></span>
+            <form
+              class="review"
+              th:if="${mayReview && phase != 'VOTING' && phase != 'RESULTS'}"
+              action="/api/club-exhibition/review"
+              method="post"
+              data-action
+            >
+              <input type="hidden" name="club" th:value="${entry.club()}" />
+              <input type="hidden" name="video" th:value="${entry.video()}" />
+              <input type="hidden" name="approve" th:value="${!entry.approved()}" />
+              <button
+                type="submit"
+                th:text="${entry.approved() ? '撤回通过' : '审核通过'}"
+              ></button>
+            </form>
+            <details class="vote-management" th:if="${manager}">
+              <summary th:text="'点赞明细 · ' + ${voters == null ? 0 : voters.size()} + ' 票'"></summary>
+              <p th:if="${voters == null}">暂无点赞。</p>
+              <ul class="managed-voters" th:if="${voters != null}">
+                <li th:each="voter : ${voters}">
+                  <strong th:text="${voter.name()}"></strong>
+                  <span th:text="${voter.studentNumber().isEmpty() ? '未绑定学号' : voter.studentNumber()}"></span>
+                  <form th:if="${phase == 'VOTING'}" action="/api/club-exhibition/manage/vote/remove"
+                        method="post" data-action data-confirm="撤销这名学生对该作品的点赞？">
+                    <input type="hidden" name="club" th:value="${entry.club()}" />
+                    <input type="hidden" name="account" th:value="${voter.key()}" />
+                    <button type="submit">撤销点赞</button>
+                  </form>
+                </li>
+              </ul>
+              <form class="add-vote" th:if="${phase == 'VOTING' && entry.approved()}"
+                    action="/api/club-exhibition/manage/vote/add" method="post"
+                    data-action data-confirm="使用这个学号为该作品添加点赞？">
+                <input type="hidden" name="club" th:value="${entry.club()}" />
+                <label>学生学号 <input name="studentNumber" maxlength="32" required /></label>
+                <button type="submit">添加点赞</button>
+              </form>
+            </details>
+          </li>
+        </ul>
+      </section>
+
+      <div th:replace="~{fragments/exhibition-gallery :: gallery}"></div>
+    </main>
+  </body>
+</html>

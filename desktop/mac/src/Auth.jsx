@@ -3,6 +3,7 @@ import { ArrowLeft, Eye, EyeSlash } from "@phosphor-icons/react";
 import { Modal } from "./components";
 import { Field, Feedback, Form, write, useUI } from "./ui";
 import { exportIdentity } from "./lib/message-crypto";
+import BrandLogo from "./BrandLogo";
 export default function Auth({ onClose }) {
   const ui = useUI();
   const [mode, setMode] = useState("login"),
@@ -19,7 +20,10 @@ export default function Auth({ onClose }) {
     >
       <div className="auth-layout">
         <aside className="auth-art">
-          <img src="../assets/crest.svg" alt="校徽" />
+          <div className="auth-brand-marks">
+            <BrandLogo className="auth-app-logo" />
+            <img className="auth-school-crest" src="../assets/crest.svg" alt="学校校徽" />
+          </div>
           <h3>
             青浦世外
             <br />

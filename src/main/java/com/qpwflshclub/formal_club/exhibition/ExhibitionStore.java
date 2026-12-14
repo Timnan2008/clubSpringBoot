@@ -1,0 +1,253 @@
+package com.qpwflshclub.formal_club.exhibition;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
+import java.nio.file.*;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class ExhibitionStore {
+
+    public enum Phase {
+        UPCOMING,
+        SUBMISSION,
+        REVIEW,
+        VOTING,
+        RESULTS,
+    }
+
+    public record Entry(
+        int club,
+        String clubName,
+        String title,
+        String description,
+        String video,
+        boolean approved,
+        ExhibitionFile format,
+        String submitter,
+        String originalName
+    ) {
+        public Entry(
+            int club,
+            String clubName,
+            String title,
+            String description,
+            String video,
+            boolean approved
+        ) {
+            this(
+                club,
+                clubName,
+                title,
+                description,
+                video,
+                approved,
+                ExhibitionFile.VIDEO,
+                null,
+                null
+            );
+        }
+
+        public ExhibitionFile fileFormat() {
+            return format == null ? ExhibitionFile.VIDEO : format;
+        }
+
+        Entry approved(boolean value) {
+            return new Entry(
+                club,
+                clubName,
+                title,
+                description,
+                video,
+                value,
+                fileFormat(),
+                submitter,
+                originalName
+            );
+        }
+    }
+
+    // Keep the legacy phase field so existing submission state can still be read.
+    public record VoteAdjustment(String time, String operator, String account, int club, boolean added) {}
+
+    public record State(
+        Phase phase, Map<Integer, Entry> entries, Map<String, Integer> votes,
+        List<VoteAdjustment> adjustments
+    ) {
+        public State {
+            adjustments = adjustments == null ? List.of() : adjustments;
+        }
+    }
+
+    private final ObjectMapper mapper;
+    private final Path root;
+    private final Clock clock;
+    final Instant submissionStart;
+    final Instant deadline;
+    final Instant votingStart;
+    final Instant votingEnd;
+
+    @Autowired
+    public ExhibitionStore(
+        ObjectMapper mapper,
+        @Value("${club.exhibition-dir:./data/club-exhibition-2026}") String root,
+        @Value("${club.exhibition-submission-start:2026-12-13T16:00:00Z}") String submissionStart,
+        @Value("${club.exhibition-deadline:2026-12-28T16:00:00Z}") String deadline,
+        @Value("${club.exhibition-voting-start:2026-12-28T16:00:00Z}") String votingStart,
+        @Value("${club.exhibition-voting-end:2026-12-31T15:00:00Z}") String votingEnd
+    ) {
+        this(mapper, root, Instant.parse(submissionStart), Instant.parse(deadline),
+            Instant.parse(votingStart), Instant.parse(votingEnd), Clock.systemUTC());
+    }
+
+    ExhibitionStore(
+        ObjectMapper mapper, String root, Instant submissionStart, Instant deadline, Instant votingStart,
+        Instant votingEnd, Clock clock
+    ) {
+        if (!submissionStart.isBefore(deadline) || deadline.isAfter(votingStart) ||
+            !votingStart.isBefore(votingEnd)) {
+            throw new IllegalArgumentException("Invalid exhibition schedule");
+        }
+        this.mapper = mapper;
+        this.root = Path.of(root).toAbsolutePath().normalize();
+        this.submissionStart = submissionStart;
+        this.deadline = deadline;
+        this.votingStart = votingStart;
+        this.votingEnd = votingEnd;
+        this.clock = clock;
+    }
+
+    Instant now() {
+        return clock.instant();
+    }
+
+    Phase phaseAt(Instant time) {
+        if (time.isBefore(submissionStart)) return Phase.UPCOMING;
+        if (time.isBefore(deadline)) return Phase.SUBMISSION;
+        if (time.isBefore(votingStart)) return Phase.REVIEW;
+        if (time.isBefore(votingEnd)) return Phase.VOTING;
+        return Phase.RESULTS;
+    }
+
+    public synchronized State read() throws IOException {
+        Path path = root.resolve("exhibition.json");
+        return Files.exists(path)
+            ? mapper.readValue(path.toFile(), State.class)
+            : new State(Phase.SUBMISSION, new LinkedHashMap<>(), new LinkedHashMap<>(), List.of());
+    }
+
+    Path video(String id) {
+        return file(id, ExhibitionFile.VIDEO);
+    }
+
+    Path file(String id, ExhibitionFile format) {
+        return root.resolve(id + "." + format.extension);
+    }
+
+    Path stagingFile() throws IOException {
+        Files.createDirectories(root);
+        return Files.createTempFile(root, "upload-", ".part");
+    }
+
+    void requireSubmissionAt(Instant time) {
+        if (time.isBefore(submissionStart)) throw conflict("作品提交尚未开放");
+        if (!time.isBefore(deadline)) throw conflict("作品提交已截止");
+    }
+
+    synchronized Entry submit(Entry entry, Instant receivedAt, boolean canManageClub)
+        throws IOException {
+        State state = read();
+        requireSubmissionAt(receivedAt);
+        requireSubmissionAt(now());
+        Entry previous = state.entries().get(entry.club());
+        if (
+            previous != null &&
+            !canManageClub &&
+            !Objects.equals(previous.submitter(), entry.submitter())
+        ) {
+            throw conflict("该社团已有作品，请由原投稿者或社团负责人更新");
+        }
+        state.entries().put(entry.club(), entry);
+        save(state);
+        return previous;
+    }
+
+    synchronized void review(int club, String video, boolean approve) throws IOException {
+        State state = read();
+        if (!now().isBefore(votingStart)) {
+            throw conflict("点赞开始后已锁定作品");
+        }
+        Entry entry = state.entries().get(club);
+        if (entry == null || !entry.video().equals(video)) {
+            throw conflict("该作品有更新，请刷新页面后重新审核");
+        }
+        state.entries().put(club, entry.approved(approve));
+        save(state);
+    }
+
+    synchronized void vote(String account, int club) throws IOException {
+        State state = read();
+        Entry entry = state.entries().get(club);
+        requireVotingAt(now());
+        if (entry == null || !entry.approved()) throw conflict("该作品未开放点赞");
+        Integer previous = state.votes().putIfAbsent(account, club);
+        if (previous != null) {
+            if (previous == club) return;
+            throw conflict("你的账号已为一份作品点赞");
+        }
+        save(state);
+    }
+
+    synchronized void adjustVote(String operator, String account, int club, boolean add) throws IOException {
+        State state = read();
+        Instant time = now();
+        requireVotingAt(time);
+        if (add) {
+            Entry entry = state.entries().get(club);
+            if (entry == null || !entry.approved()) throw conflict("该作品未开放点赞");
+            Integer previous = state.votes().putIfAbsent(account, club);
+            if (previous != null) {
+                if (previous == club) return;
+                throw conflict("该学号已为其他作品点赞，请先撤销原来的点赞");
+            }
+        } else if (!state.votes().remove(account, club)) {
+            throw conflict("这条点赞已变更，请刷新后再试");
+        }
+        var adjustments = new ArrayList<>(state.adjustments());
+        adjustments.add(new VoteAdjustment(time.toString(), operator, account, club, add));
+        save(new State(state.phase(), state.entries(), state.votes(), adjustments));
+    }
+
+    private void requireVotingAt(Instant time) {
+        Phase phase = phaseAt(time);
+        if (phase == Phase.RESULTS) throw conflict("点赞已截止");
+        if (phase != Phase.VOTING) throw conflict("点赞尚未开放");
+    }
+
+    private void save(State state) throws IOException {
+        Files.createDirectories(root);
+        Path temp = Files.createTempFile(root, "exhibition-", ".tmp");
+        try {
+            mapper.writeValue(temp.toFile(), state);
+            Files.move(
+                temp,
+                root.resolve("exhibition.json"),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING
+            );
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
+    private static ResponseStatusException conflict(String message) {
+        return new ResponseStatusException(HttpStatus.CONFLICT, message);
+    }
+}

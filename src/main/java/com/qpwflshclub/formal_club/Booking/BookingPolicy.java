@@ -19,6 +19,7 @@ public record BookingPolicy(
     LocalTime teacherDeadline,
     List<Period> periods,
     List<Period> fridayPeriods,
+    Map<Integer, List<Period>> dayPeriods,
     LocalDate studentForceOpenOn,
     LocalTime studentForceOpen,
     LocalTime studentForceClose,
@@ -51,6 +52,25 @@ public record BookingPolicy(
             throw new IllegalArgumentException("Invalid booking policy");
         }
         periods = List.copyOf(validatePeriods(periods, slotMinutes));
+        if (dayPeriods != null && !dayPeriods.isEmpty()) {
+            Map<Integer, List<Period>> checked = new LinkedHashMap<>();
+            for (var entry : dayPeriods.entrySet()) {
+                if (
+                    entry.getKey() == null ||
+                    entry.getKey() < 1 ||
+                    entry.getKey() > 7 ||
+                    entry.getValue() == null ||
+                    entry.getValue().isEmpty()
+                ) throw new IllegalArgumentException("Invalid day periods");
+                checked.put(
+                    entry.getKey(),
+                    List.copyOf(validatePeriods(entry.getValue(), slotMinutes))
+                );
+            }
+            dayPeriods = Map.copyOf(checked);
+        } else {
+            dayPeriods = Map.of();
+        }
         fridayPeriods = List.copyOf(
             validatePeriods(
                 fridayPeriods == null || fridayPeriods.isEmpty()
@@ -138,6 +158,8 @@ public record BookingPolicy(
     }
 
     public List<Period> periodsFor(DayOfWeek day) {
+        var byDay = dayPeriods.get(day.getValue());
+        if (byDay != null && !byDay.isEmpty()) return byDay;
         return day == DayOfWeek.FRIDAY ? fridayPeriods : periods;
     }
 
@@ -145,8 +167,9 @@ public record BookingPolicy(
         return expand(periodsFor(day));
     }
 
+    /** 表格的时间轴：所有日期用到的时隙合成一条，按时间排序。 */
     public List<LocalTime> slots() {
-        LinkedHashSet<LocalTime> times = new LinkedHashSet<>();
+        TreeSet<LocalTime> times = new TreeSet<>();
         for (int day : bookingDays) times.addAll(slotsFor(DayOfWeek.of(day)));
         return List.copyOf(times);
     }

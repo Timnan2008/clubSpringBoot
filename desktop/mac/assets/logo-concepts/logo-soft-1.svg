@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="title desc">
+  <title id="title">社团平台 Logo 方案一</title>
+  <desc id="desc">三个柔和叠放的圆角模块，置于深色午夜蓝软件图标底座内。</desc>
+  <defs>
+    <!-- 可调色变量：保留柔和蓝、珊瑚与杏橙的低冲突关系 -->
+    <style>
+      :root {
+        --base-black: #09090b;
+        --base-blue: #1e1b4b;
+        --blue-soft: #6f84c7;
+        --blue-light: #8fa1d5;
+        --coral-soft: #d96f86;
+        --apricot-soft: #e89a67;
+        --mist: #e2e8f0;
+        --edge: #ffffff;
+      }
+    </style>
+    <linearGradient id="base-1" x1="8" y1="4" x2="92" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#09090b"/>
+      <stop offset="0.58" stop-color="#121a34"/>
+      <stop offset="1" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="blue-1" x1="18" y1="22" x2="64" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#8fa1d5"/>
+      <stop offset="1" stop-color="#5b70b1"/>
+    </linearGradient>
+    <linearGradient id="coral-1" x1="28" y1="36" x2="72" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#e58a9b"/>
+      <stop offset="1" stop-color="#c96b84"/>
+    </linearGradient>
+    <linearGradient id="apricot-1" x1="38" y1="52" x2="78" y2="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#efb083"/>
+      <stop offset="1" stop-color="#df8d61"/>
+    </linearGradient>
+    <linearGradient id="edge-1" x1="50" y1="3" x2="50" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="clip-1">
+      <rect x="2" y="2" width="96" height="96" rx="22"/>
+    </clipPath>
+  </defs>
+
+  <!-- 完整软件底座：所有内部图形严格裁切在 Squircle 内 -->
+  <rect x="2" y="2" width="96" height="96" rx="22" fill="url(#base-1)"/>
+  <g clip-path="url(#clip-1)">
+    <path d="M2 24C13 9 29 2 48 2h32c10 0 16 6 16 16v10C82 15 67 10 48 10 29 10 13 15 2 24Z" fill="url(#edge-1)"/>
+
+    <!-- 主结构：三块同半径圆角模块，沿同一斜向节奏叠放 -->
+    <g opacity="0.94">
+      <rect x="18" y="22" width="39" height="24" rx="7" fill="url(#blue-1)" transform="rotate(-12 37.5 34)"/>
+      <rect x="27" y="37" width="39" height="24" rx="7" fill="url(#coral-1)" opacity="0.88" transform="rotate(-12 46.5 49)"/>
+      <rect x="38" y="53" width="39" height="24" rx="7" fill="url(#apricot-1)" opacity="0.9" transform="rotate(-12 57.5 65)"/>
+    </g>
+
+    <!-- 轻微的冷白叠色，帮助小尺寸下保持层次 -->
+    <path d="M27 43c7-4 16-5 25-1 6 3 10 7 13 13-8-5-17-7-26-4-5 2-9 4-12 7Z" fill="#e2e8f0" opacity="0.12"/>
+  </g>
+  <rect x="2.5" y="2.5" width="95" height="95" rx="21.5" fill="none" stroke="#ffffff" stroke-opacity="0.14"/>
+</svg>

@@ -43,8 +43,9 @@
   gap: 10px;
 }
 .school-brand img {
-  width: 31px;
-  height: 38px;
+  width: 34px;
+  height: 40px;
+  object-fit: contain;
 }
 .school-brand strong {
   font-size: 17px;
@@ -88,9 +89,7 @@
   background: var(--surface);
 }
 .nav-item > span,
-.school-brand > div,
-.sidebar-user > span:nth-child(2),
-.sidebar-user > svg {
+.school-brand > div {
   display: block;
 }
 .nav-item .badge {
@@ -101,18 +100,6 @@
   font-size: 10px;
   background: var(--site-button);
   color: var(--site-button-text);
-}
-.sidebar-bottom {
-  margin-top: auto;
-}
-.sidebar-user {
-  justify-content: flex-start;
-  padding: 16px 10px;
-  gap: 10px;
-}
-.sidebar-user small {
-  font-size: 10px;
-  margin-top: 4px;
 }
 .avatar {
   width: 34px;
@@ -133,16 +120,11 @@
   background: color-mix(in srgb, var(--panel) 94%, transparent);
   box-shadow: 0 2px 10px #24143704;
 }
-.breadcrumb {
-  display: flex;
-  font-size: 11px;
-  gap: 10px;
-  white-space: nowrap;
-}
 .search-trigger {
   height: 35px;
   width: 300px;
-  margin-left: auto;
+  margin-left: 0;
+  margin-right: auto;
   border-radius: 999px;
   background: var(--surface);
   font-size: 11px;
@@ -374,10 +356,46 @@ textarea {
 .catalog-filters button:hover {
   border-color: var(--edge);
 }
-.catalog-filters > span {
-  margin-left: auto;
-  color: var(--muted);
+/* 当前页的筛选工具：和全局搜索分开放，标题写清楚是筛选 */
+.catalog-tools {
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 14px 18px;
+  margin-bottom: 26px;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+}
+.catalog-tools-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.catalog-tools-head h2 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+.catalog-tools-head .result-count {
+  margin: 0 0 0 auto;
   font-size: 11px;
+}
+.catalog-tools .catalog-search {
+  height: 38px;
+  max-width: 340px;
+  margin-top: 12px;
+  border-radius: 10px;
+  padding: 0 12px;
+  gap: 10px;
+}
+.catalog-tools .catalog-search input {
+  font-size: 12px;
+}
+.catalog-tools .catalog-filters {
+  padding: 12px 0 0;
+  gap: 6px;
+}
+.catalog-tools .catalog-filters button {
+  padding: 7px 12px;
+  font-size: 12px;
 }
 .catalog-grid,
 .home-club-grid {
@@ -420,14 +438,14 @@ textarea {
   align-items: center;
   justify-content: center;
   border-radius: 0;
-  background: var(--surface-raised);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
   color: var(--accent-ink);
 }
 .club-cover img,
 .club-cover img[src*="WFL-logo"] {
   width: 100%;
   height: 100%;
-  padding: 20px;
+  padding: 18px;
   object-fit: contain;
   mix-blend-mode: multiply;
 }
@@ -480,17 +498,21 @@ textarea {
   overflow: hidden;
 }
 /* Website homepage content. No empty dashboard statistics. */
+/* 首页只留一条短标题，第一屏让给评选、活动和常用入口。 */
 .site-home-hero {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-radius: 18px;
-  min-height: 310px;
-  padding: 50px 44px;
+  border-radius: 14px;
+  min-height: 0;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
   background: color-mix(in srgb, var(--panel) 78%, var(--surface));
   color: var(--text);
   border: 1px solid var(--edge);
-  margin: 0 0 35px;
+  margin: 0 0 18px;
 }
 .site-home-backdrop {
   position: absolute;
@@ -513,24 +535,23 @@ textarea {
 .site-home-backdrop[data-renderer="webgl"] {
   background: none;
 }
-.site-home-hero > small {
-  font-size: 11px;
-  letter-spacing: 2.5px;
-  color: var(--text-secondary);
-}
-.site-home-hero h1 {
+.site-home-title h1 {
   color: var(--text);
-  font-size: clamp(30px, 3.5vw, 46px);
-  font-weight: 600;
-  margin: 23px 0 16px;
-  letter-spacing: -1px;
+  font-size: 24px;
+  font-weight: 500;
+  margin: 0 0 4px;
+  letter-spacing: 0;
 }
-.site-home-hero p {
-  font-size: 13px;
-  color: color-mix(in srgb, var(--text-secondary) 75%, var(--text));
-  line-height: 1.9;
-  margin-bottom: 26px;
-  max-width: 650px;
+.site-home-title p {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--text-secondary) 80%, var(--text));
+  line-height: 1.6;
+  margin: 0;
+}
+.site-home-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
 }
 .site-home-hero .button {
   background: var(--site-button);
@@ -539,6 +560,41 @@ textarea {
 }
 .site-home-hero .button:hover {
   background: color-mix(in srgb, var(--site-button) 80%, var(--accent));
+}
+/* 第一屏：评选入口 + 常用入口 */
+.home-focus {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 26px;
+}
+.home-award {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+}
+.home-award h2 {
+  font-size: 15px;
+  font-weight: 500;
+}
+.home-award p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.home-award .button {
+  margin-top: 4px;
+}
+.home-focus .home-shortcuts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 0;
+  align-content: start;
 }
 .site-home-notices {
   margin-bottom: 38px;
@@ -571,8 +627,7 @@ textarea {
   margin-bottom: 35px;
 }
 .site-home-events {
-  border-top: 1px solid var(--edge);
-  padding-top: 28px;
+  margin-bottom: 30px;
 }
 .site-home-events .timeline {
   max-width: 720px;
@@ -969,9 +1024,91 @@ textarea {
   border-top: 1px solid var(--edge);
   padding-top: 16px;
 }
-.club-detail-panel .club-video {
+.club-detail-panel .club-film {
+  max-width: 640px;
+  margin: 16px 0 0;
+}
+.club-film-frame {
+  position: relative;
   display: block;
-  margin-top: 16px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: #121318;
+}
+.club-film-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #121318;
+  pointer-events: none;
+}
+.club-film-fallback {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
+}
+.club-film-open {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+}
+.club-film-open-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid #ffffff2b;
+  border-radius: 999px;
+  background: #0c0d0fc7;
+  font-size: calc(13px * var(--font-scale, 1));
+}
+.club-film-open:hover .club-film-open-pill {
+  background: #0c0d0ff0;
+}
+.club-film-open:focus-visible {
+  outline: 2px solid var(--accent-border);
+  outline-offset: -2px;
+}
+.club-film-open:disabled {
+  cursor: wait;
+}
+.club-film figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale, 1));
+}
+.club-film figcaption strong {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.club-film-status {
+  margin-top: 6px;
+  color: var(--success);
+  font-size: calc(11px * var(--font-scale, 1));
+}
+.club-film-error {
+  margin-top: 6px;
+  color: var(--danger);
+  font-size: calc(11px * var(--font-scale, 1));
 }
 .club-detail-panel .info-list {
   grid-template-columns: minmax(0, auto) minmax(0, 1fr);
@@ -1087,6 +1224,22 @@ textarea {
 .chat-main {
   min-height: 0;
   overflow: hidden;
+}
+/* 窄窗收起会话列表：聊天区吃满宽度，输入区仍然固定在聊天区底部 */
+.chat-layout.list-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+.chat-layout.list-collapsed .conversation-list {
+  display: none;
+}
+.chat-idle-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.chat-heading .list-toggle {
+  flex-shrink: 0;
 }
 .message-bubble {
   background: var(--surface-raised);
@@ -1281,6 +1434,17 @@ textarea {
   flex-wrap: wrap;
   gap: 12px;
 }
+/* 最后一行的分隔线贴着卡片底边时会和卡片边框形成两条线，去掉内侧那条。 */
+.setting:last-child,
+.message-row:last-child,
+.request-row:last-child,
+.reply:last-child,
+.admin-record:last-child {
+  border-bottom: 0;
+}
+.admin-table tr:last-child td {
+  border-bottom: 0;
+}
 .setting > div {
   flex-basis: 130px;
 }
@@ -1391,10 +1555,11 @@ textarea {
     gap: 22px;
   }
   .site-home-hero {
-    padding: 38px 30px;
+    padding: 16px 18px;
+    gap: 14px;
   }
-  .breadcrumb {
-    display: none;
+  .site-home-title h1 {
+    font-size: 20px;
   }
   .search-trigger {
     margin-left: 0;
@@ -1411,6 +1576,41 @@ textarea {
   }
   .catalog-filters button {
     padding: 9px 13px;
+  }
+}
+/* 920×680 和系统放大时，侧栏收成图标栏，把宽度留给工具栏和私信输入框。 */
+@media (max-width: 1100px) {
+  .sidebar {
+    width: 64px;
+    padding: 20px 8px 0;
+  }
+  .school-brand {
+    justify-content: center;
+    gap: 0;
+    margin: 0 auto 22px;
+  }
+  .school-brand > div,
+  .sidebar-label,
+  .nav-item > span {
+    display: none;
+  }
+  .nav-item {
+    justify-content: center;
+    gap: 0;
+    padding: 10px 0;
+  }
+  .nav-item .badge {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    display: inline-flex;
+    min-width: 0;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 0;
+    line-height: 0;
   }
 }
 @media (max-width: 840px) {
@@ -1462,4 +1662,160 @@ textarea {
 }
 .chat-compose .form-error {
   flex-basis: 100%;
+}
+
+/* Attachments keep the conversation readable while making media usable in place. */
+.message-files {
+  display: grid;
+  gap: 10px;
+}
+.message-files > p {
+  margin: 0;
+}
+.message-attachments {
+  display: grid;
+  gap: 8px;
+  min-width: min(240px, 100%);
+}
+.message-attachment {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.message-image-button {
+  display: block;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface);
+  cursor: zoom-in;
+}
+.message-image-button img {
+  display: block;
+  width: min(360px, 100%);
+  max-height: 280px;
+  object-fit: contain;
+}
+.message-attachment audio,
+.message-attachment video {
+  display: block;
+  width: min(360px, 100%);
+  max-width: 100%;
+  border-radius: 10px;
+}
+.message-attachment video {
+  max-height: 280px;
+  background: #000;
+}
+.message-attachment-load {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 40px;
+  padding: 8px 11px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  color: inherit;
+  background: var(--surface);
+}
+.message-attachment-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale, 1));
+}
+.message-attachment-meta > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.message-attachment-meta .icon-button {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+}
+.message-image-lightbox {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+}
+.message-image-lightbox img {
+  display: block;
+  max-width: min(78vw, 900px);
+  max-height: 70vh;
+  object-fit: contain;
+}
+.message-image-lightbox .icon-button {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+.message-attachment-load:disabled {
+  opacity: 0.7;
+}
+
+/* The product mark follows the resolved app theme; the school crest stays beside it. */
+.brand-logo {
+  position: relative;
+  display: inline-grid;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+.brand-logo > img {
+  grid-area: 1 / 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transition: opacity 120ms ease-out;
+}
+.brand-logo-light {
+  opacity: 0;
+}
+:root[data-theme="light"] .brand-logo-dark {
+  opacity: 0;
+}
+:root[data-theme="light"] .brand-logo-light {
+  opacity: 1;
+}
+.school-brand {
+  margin-inline: 6px;
+}
+.school-brand-marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+.sidebar-school-crest {
+  width: 34px;
+  height: 40px;
+  object-fit: contain;
+  display: block;
+}
+.auth-brand-marks {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  z-index: 1;
+}
+.auth-app-logo {
+  width: 72px;
+  height: 72px;
+}
+.auth-art .auth-school-crest {
+  width: 36px;
+  height: 44px;
+  object-fit: contain;
+}
+@media (max-width: 1100px) {
+  .school-brand-marks {
+    gap: 0;
+  }
 }

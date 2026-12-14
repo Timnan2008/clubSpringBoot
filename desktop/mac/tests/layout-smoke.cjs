@@ -3,7 +3,8 @@ const assert = require("node:assert/strict"),
   fs = require("node:fs"),
   path = require("node:path"),
   crypto = require("node:crypto");
-const qa = path.resolve(__dirname, "../qa/layout"),
+const scale = process.argv[2] || process.env.CLUB_QA_SCALE || "";
+const qa = path.resolve(__dirname, "../qa/layout" + (scale ? "-scale-" + scale : "")),
   profile = path.resolve(__dirname, "../.local/layout-qa-profile");
 fs.mkdirSync(qa, { recursive: true });
 async function keys() {
@@ -25,16 +26,18 @@ async function keys() {
   };
 }
 (async () => {
+  const launchArgs = [path.resolve(__dirname, "..")];
+  if (scale) launchArgs.push(`--force-device-scale-factor=${scale}`);
   const app = await electron.launch({
     executablePath: require("electron"),
-    args: [path.resolve(__dirname, "..")],
+    args: launchArgs,
     env: { ...process.env, CLUB_QA: "1", CLUB_DESKTOP_USER_DATA: profile },
   });
   const page = await app.firstWindow(),
     errors = [],
     checks = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const nav = (name) => page.locator("nav").getByRole("button", { name, exact: true });
+  const nav = (name) => page.locator(".sidebar nav").getByRole("button", { name, exact: true });
   const button = (name) => page.getByRole("button", { name, exact: true });
   const shot = async (name) => {
     await page.waitForTimeout(220);
@@ -45,6 +48,58 @@ async function keys() {
       await page.locator(".content").evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
       "content fits horizontally",
     );
+  // 侧栏、工具栏和私信输入框的实际矩形；窄窗回归用这些值判断是否互相压住。
+  const regions = () =>
+    page.evaluate(() => {
+      const rect = (selector) => document.querySelector(selector)?.getBoundingClientRect() || null;
+      const overlap = (a, b) =>
+        Boolean(
+          a &&
+            b &&
+            a.right > b.left + 0.5 &&
+            b.right > a.left + 0.5 &&
+            a.bottom > b.top + 0.5 &&
+            b.bottom > a.top + 0.5,
+        );
+      const sidebar = rect(".sidebar"),
+        header = rect(".workspace-header"),
+        content = rect(".content"),
+        heading = rect(".page-heading"),
+        compose = rect(".chat-compose"),
+        input = rect(".chat-compose textarea"),
+        send = rect(".chat-compose .button"),
+        history = rect(".chat-history"),
+        contentNode = document.querySelector(".content");
+      const overflowing = [...contentNode.querySelectorAll("*")]
+        .filter((el) => el.getBoundingClientRect().right > content.right + 1)
+        .slice(0, 4)
+        .map(
+          (el) =>
+            `${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0] || "-"}:${Math.round(el.getBoundingClientRect().right)}`,
+        );
+      return {
+        sidebarHeader: overlap(sidebar, header),
+        sidebarWidth: sidebar?.width || 0,
+        navLabelsVisible: [...document.querySelectorAll(".nav-item > span")].some(
+          (el) => el.getBoundingClientRect().width > 0,
+        ),
+        headerHeading: overlap(header, heading),
+        composeInside: Boolean(
+          compose &&
+            content &&
+            compose.left >= content.left - 1 &&
+            compose.right <= content.right + 1 &&
+            compose.bottom <= content.bottom + 1,
+        ),
+        inputSameRow: Boolean(input && send && send.left > input.right),
+        inputOverlap: overlap(input, send),
+        historyClear: Boolean(history && compose && history.bottom <= compose.top + 1),
+        fits: contentNode.scrollWidth <= contentNode.clientWidth + 1,
+        scrollWidth: contentNode.scrollWidth,
+        clientWidth: contentNode.clientWidth,
+        overflowing,
+      };
+    });
   try {
     await page.locator(".club-card").first().waitFor({ timeout: 60000 });
     await page.evaluate(() => window.clubDesktop.resetAppearance());
@@ -58,6 +113,7 @@ async function keys() {
             role: "admin",
             badges: ["male-bestie"],
           },
+          peer2 = { id: peerKey.fingerprint.slice(1) + "b", name: "校园伙伴二", role: "student" },
           vice = {
             name: "测试副社长",
             role: "president",
@@ -169,9 +225,31 @@ async function keys() {
             case "calendar":
               return ok({ events });
             case "inbox":
-              return ok([{ account: peer, preview: "周五见！", unread: 0 }]);
+              return ok([
+                { account: peer, preview: "周五见！", unread: 0 },
+                { account: peer2, preview: "活动资料好了", unread: 0 },
+              ]);
             case "notifications":
-              return ok({ items: [], unread: 0 });
+              return ok({
+                items: [
+                  {
+                    id: "n-message",
+                    type: "message",
+                    actor: peer,
+                    createdAt: "2026-11-18T18:05:00",
+                    unread: true,
+                    url: "/page/messages?with=" + peer.id,
+                  },
+                  {
+                    id: "n-system",
+                    type: "warden",
+                    title: "系统提醒",
+                    createdAt: "2026-11-18T17:00:00",
+                    unread: true,
+                  },
+                ],
+                unread: 2,
+              });
             case "social":
               return ok({ canPost: true });
             case "posts":
@@ -299,7 +377,7 @@ async function keys() {
         );
         await shot(`wall-${theme}-${width}`);
         await nav("站内私信").click();
-        await page.locator(".conversation").click();
+        await page.locator(".conversation").first().click();
         await page.getByPlaceholder("说点什么…").waitFor();
         const chat = await page.evaluate(() => {
           const r = (s) => document.querySelector(s).getBoundingClientRect();
@@ -358,6 +436,147 @@ async function keys() {
         checks.push({ theme, width, height, geometry, chat });
       }
     }
+    // 920×680 在浅色和深色下各走一遍主要页面：侧栏/工具栏/输入框不能互相压住。
+    for (const theme of ["light", "dark"]) {
+      await nav("设置").click();
+      await button(theme === "light" ? "浅色外观" : "深色外观").click();
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(920, 680));
+      await nav("校园墙").click();
+      await page.locator(".post-card").first().waitFor();
+      await fits();
+      const wall = await regions();
+      assert.ok(
+        !wall.sidebarHeader &&
+          !wall.headerHeading &&
+          wall.fits &&
+          wall.sidebarWidth <= 80 &&
+          !wall.navLabelsVisible,
+        JSON.stringify({ theme, wall }),
+      );
+      await shot(`wall-${theme}-920`);
+      await nav("站内私信").click();
+      await page.locator(".conversation").first().click();
+      await page.getByPlaceholder("说点什么…").waitFor();
+      const chat = await regions();
+      assert.ok(
+        !chat.sidebarHeader &&
+          !chat.headerHeading &&
+          chat.composeInside &&
+          chat.inputSameRow &&
+          !chat.inputOverlap &&
+          chat.historyClear &&
+          chat.fits,
+        JSON.stringify({ theme, chat }),
+      );
+      await shot(`chat-${theme}-920`);
+      await nav("活动日程").click();
+      await page.locator(".calendar-day.today").waitFor();
+      await fits();
+      const calendar = await regions();
+      assert.ok(
+        !calendar.sidebarHeader && !calendar.headerHeading && calendar.fits,
+        JSON.stringify({ theme, calendar }),
+      );
+      await shot(`calendar-${theme}-920`);
+      await nav("设置").click();
+      await fits();
+      const settings = await regions();
+      assert.ok(
+        !settings.sidebarHeader && !settings.headerHeading && settings.fits,
+        JSON.stringify({ theme, settings }),
+      );
+      // 选中的主题/背景卡片只保留一条强调边框；最后一行不再压一条内边线。
+      assert.equal(
+        await page.locator(".theme-option.active").evaluate((el) => getComputedStyle(el).boxShadow),
+        "none",
+      );
+      assert.equal(
+        await page
+          .locator(".setting")
+          .last()
+          .evaluate((el) => getComputedStyle(el).borderBottomWidth),
+        "0px",
+      );
+      await shot(`settings-${theme}-920`);
+      checks.push({ theme, width: 920, height: 680, wall, chat });
+    }
+    // 最小窗口 920×680：可以收起会话列表、切换会话，长消息滚动时输入框仍在底部
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(920, 680));
+    await nav("站内私信").click();
+    await page.locator(".conversation").first().click();
+    await page.getByPlaceholder("说点什么…").waitFor();
+    const chatBefore = await page.locator(".chat-main").evaluate((e) => e.getBoundingClientRect().width);
+    const listWidth = await page
+      .locator(".conversation-list")
+      .evaluate((e) => e.getBoundingClientRect().width);
+    await page.getByRole("button", { name: "收起会话列表", exact: true }).click();
+    await page.waitForTimeout(150);
+    const collapsedChat = await page.evaluate(() => {
+      const content = document.querySelector(".content");
+      const box = content.getBoundingClientRect();
+      const compose = document.querySelector(".chat-compose").getBoundingClientRect();
+      const history = document.querySelector(".chat-history");
+      return {
+        listHidden: getComputedStyle(document.querySelector(".conversation-list")).display === "none",
+        chatWidth: Math.round(document.querySelector(".chat-main").getBoundingClientRect().width),
+        composeInside: compose.bottom <= box.bottom + 1 && compose.top >= box.top - 1,
+        scrolls: history.scrollHeight > history.clientHeight,
+        outerScroll: content.scrollHeight > content.clientHeight + 1,
+      };
+    });
+    assert.ok(
+      collapsedChat.listHidden && collapsedChat.chatWidth > chatBefore + listWidth - 4,
+      JSON.stringify({ chatBefore, listWidth, collapsedChat }),
+    );
+    assert.ok(
+      collapsedChat.composeInside && collapsedChat.scrolls && !collapsedChat.outerScroll,
+      JSON.stringify(collapsedChat),
+    );
+    await page.getByRole("button", { name: "展开会话列表", exact: true }).click();
+    await page.waitForFunction(() => document.querySelectorAll(".conversation").length >= 2);
+    await page.locator(".conversation").nth(1).click();
+    await page.locator(".chat-heading").getByText("校园伙伴二", { exact: true }).waitFor();
+    await shot("messages-narrow");
+    // 系统减少动态时，布局、选中态和键盘焦点仍然清楚。
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(920, 680));
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await nav("站内私信").click();
+    await page.locator(".conversation").first().click();
+    await page.getByPlaceholder("说点什么…").waitFor();
+    const reducedRegion = await regions();
+    assert.ok(
+      reducedRegion.composeInside &&
+        reducedRegion.inputSameRow &&
+        !reducedRegion.inputOverlap &&
+        reducedRegion.historyClear &&
+        reducedRegion.fits,
+      JSON.stringify(reducedRegion),
+    );
+    await page.locator(".search-trigger").focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    const reducedState = await page.evaluate(() => {
+      const style = (el) => getComputedStyle(el);
+      const active = document.activeElement;
+      const selected = document.querySelector(".nav-item.selected");
+      const other = document.querySelector(".nav-item:not(.selected)");
+      return {
+        animation: style(document.querySelector(".content")).animationName,
+        transition: style(document.querySelector(".search-trigger")).transitionDuration,
+        selectedBackground: style(selected).backgroundColor,
+        otherBackground: style(other).backgroundColor,
+        outline: `${style(active).outlineStyle} ${style(active).outlineWidth}`,
+        focused: active?.getAttribute("aria-keyshortcuts") || active?.getAttribute("aria-label"),
+      };
+    });
+    assert.equal(reducedState.animation, "none");
+    assert.equal(reducedState.transition, "0s");
+    assert.notEqual(reducedState.selectedBackground, reducedState.otherBackground);
+    assert.match(reducedState.outline, /solid/);
+    assert.match(reducedState.focused, /Control\+K/);
+    await shot("reduced-920");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1440, 940));
     await nav("设置").click();
     await button("16号文字").click();
     await fits();
@@ -411,15 +630,29 @@ async function keys() {
       fixture.requests.some((r) => r.key === "posts" && r.keyword === "无匹配内容" && r.page === 1),
     );
     assert.ok(
-      fixture.writes.every((key) => key === "keyRecovery"),
+      fixture.writes.every((key) => ["keyRecovery", "notificationRead"].includes(key)),
       JSON.stringify(fixture.writes),
     );
+    // 铃铛直达通知页签；点通知能到对应内容，没有目标的只展示
+    await nav("首页").click();
+    await button("查看通知").click();
+    await page.locator(".notification-row").first().waitFor();
+    assert.match(await page.locator(".tabs button.active").textContent(), /^通知/);
+    await page.locator(".notification-row.is-link strong").first().click();
+    await page.getByPlaceholder("说点什么…").waitFor();
+    assert.equal(await page.locator(".chat-heading strong").textContent(), "校园伙伴");
+    await button("查看通知").click();
+    await page.locator(".notification-row:not(.is-link)").first().click();
+    await page.waitForTimeout(150);
+    assert.match(await page.locator(".tabs button.active").textContent(), /^通知/);
+    await shot("notifications");
     assert.deepEqual(errors, []);
     fs.writeFileSync(
       path.join(qa, "result.json"),
       JSON.stringify(
         {
           passed: true,
+          scale: scale || "1",
           checks,
           scenarios: [
             "website roles, admin crown and assigned badges in posts and replies",
@@ -431,6 +664,9 @@ async function keys() {
             "pagination",
             "fixed composer and independent chat scroll",
             "light/dark and 16px text",
+            "920x680 light/dark icon rail without sidebar, toolbar or composer overlap",
+            "selected theme and background cards keep a single accent border",
+            "system reduced motion keeps selection and keyboard focus visible",
           ],
           privateData: "in-memory fixtures only",
         },
@@ -439,7 +675,7 @@ async function keys() {
       ),
     );
     console.log(
-      "PASS: wall alignment, paragraphs, long posts, search, pagination, chat scrolling, calendar and large text across six theme/size combinations.",
+      "PASS: wall, posts, chat, calendar and settings at 1440/1280/1000 and 920x680 in light/dark; reduced motion and system scaling checked; no sidebar, toolbar or composer overlap.",
     );
   } finally {
     await app.close();
