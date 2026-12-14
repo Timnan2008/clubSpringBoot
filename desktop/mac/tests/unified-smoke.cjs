@@ -25,6 +25,14 @@ const launch = () =>
   bind();
   const button = (name) => page.getByRole("button", { name, exact: true });
   const nav = (name) => page.locator(".sidebar nav").getByRole("button", { name, exact: true });
+  // Refresh is now page-specific: Settings and Suggestions have no refresh button.
+  const refreshFromHome = async () => {
+    await nav("首页").click();
+    await page.locator(".site-home-hero").getByRole("button", {
+      name: "刷新数据",
+      exact: true,
+    }).click();
+  };
   const shot = async (name) => {
     await page.waitForTimeout(350);
     await page.screenshot({ path: path.join(qa, name + ".png"), scale: "css" });
@@ -169,7 +177,7 @@ const launch = () =>
         return { ok: true, data: {} };
       });
     });
-    await button("刷新数据").click();
+    await refreshFromHome();
     await nav("账号管理").waitFor();
     await nav("账号管理").click();
     await button("管理").click();
@@ -216,7 +224,7 @@ const launch = () =>
     ])
       assert.ok(keys.includes(key), key);
     await app.evaluate(() => (global.__unified.role = "teacher"));
-    await button("刷新数据").click();
+    await refreshFromHome();
     await page.waitForFunction(
       () => ![...document.querySelectorAll("nav button")].some((e) => e.textContent === "添加社团"),
     );
