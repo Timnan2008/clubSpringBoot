@@ -8,7 +8,7 @@
     <link rel="icon" type="image/svg+xml" href="/brand/logo-dark.svg" media="(prefers-color-scheme: dark)" />
     <link rel="stylesheet" href="/javascript/darkveil/home.css?v=20260912-25" />
     <script defer src="/javascript/darkveil/home.js?v=20260912-25"></script>
-    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261209-1" />
+    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261214-1" />
     <link rel="stylesheet" href="/css/exhibition-gallery.css?v=20261208-2" />
     <script type="module" src="/javascript/club-exhibition.js?v=20261208-2"></script>
     <title>优秀社长评选 · 青浦世外社团</title>
@@ -139,16 +139,19 @@
       </section>
 
       <section class="panel" th:if="${staff}" aria-labelledby="admin-title">
-        <h2 id="admin-title" th:text="${admin ? '评选管理' : '作品预览'}">作品预览</h2>
+        <h2 id="admin-title" th:text="${mayReview ? '评选管理' : '作品预览'}">作品预览</h2>
+        <p th:if="${manager && phase == 'VOTING'}">按作品查看点赞人。添加和撤销会直接更新对应学生账号的点赞状态。</p>
+        <p th:if="${manager && phase == 'RESULTS'}">点赞已截止，可查看票数和名单。</p>
         <p th:if="${entries.isEmpty()}">还没有收到作品。</p>
         <ul th:if="${!entries.isEmpty()}">
-          <li th:each="entry : ${entries.values()}">
+          <li th:each="entry : ${entries.values()}"
+              th:with="voters=${manager ? votersByClub.get(entry.club()) : null}">
             <strong th:text="${entry.clubName()}"></strong>
             <a th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}">查看作品</a>
             <span th:text="${entry.approved() ? ' · 审核通过' : ' · 待审核'}"></span>
             <form
               class="review"
-              th:if="${admin && phase != 'VOTING' && phase != 'RESULTS'}"
+              th:if="${mayReview && phase != 'VOTING' && phase != 'RESULTS'}"
               action="/api/club-exhibition/review"
               method="post"
               data-action
@@ -161,6 +164,29 @@
                 th:text="${entry.approved() ? '撤回通过' : '审核通过'}"
               ></button>
             </form>
+            <details class="vote-management" th:if="${manager}">
+              <summary th:text="'点赞明细 · ' + ${voters == null ? 0 : voters.size()} + ' 票'"></summary>
+              <p th:if="${voters == null}">暂无点赞。</p>
+              <ul class="managed-voters" th:if="${voters != null}">
+                <li th:each="voter : ${voters}">
+                  <strong th:text="${voter.name()}"></strong>
+                  <span th:text="${voter.studentNumber().isEmpty() ? '未绑定学号' : voter.studentNumber()}"></span>
+                  <form th:if="${phase == 'VOTING'}" action="/api/club-exhibition/manage/vote/remove"
+                        method="post" data-action data-confirm="撤销这名学生对该作品的点赞？">
+                    <input type="hidden" name="club" th:value="${entry.club()}" />
+                    <input type="hidden" name="account" th:value="${voter.key()}" />
+                    <button type="submit">撤销点赞</button>
+                  </form>
+                </li>
+              </ul>
+              <form class="add-vote" th:if="${phase == 'VOTING' && entry.approved()}"
+                    action="/api/club-exhibition/manage/vote/add" method="post"
+                    data-action data-confirm="使用这个学号为该作品添加点赞？">
+                <input type="hidden" name="club" th:value="${entry.club()}" />
+                <label>学生学号 <input name="studentNumber" maxlength="32" required /></label>
+                <button type="submit">添加点赞</button>
+              </form>
+            </details>
           </li>
         </ul>
       </section>

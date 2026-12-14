@@ -15,6 +15,7 @@ import com.qpwflshclub.formal_club.User.pojo.User;
 import com.qpwflshclub.formal_club.User.pojo.Teacher;
 import com.qpwflshclub.formal_club.User.service.IUserService;
 import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Entry;
+import com.qpwflshclub.formal_club.social.service.AccountProfiles;
 import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
 import com.qpwflshclub.formal_club.workspace.service.WorkspaceAccess;
 import java.nio.file.*;
@@ -88,15 +89,27 @@ class ExhibitionTest {
 
         var admin = new Admin();
         admin.setEmail("admin@example.test");
+        admin.setUsername("常云峰");
+        var owner = new User();
+        owner.setEmail("owner@example.test");
+        owner.setUsername("常云峰");
         var student = new User();
         student.setEmail("student@example.test");
+        student.setUsername("测试同学");
         var teacher = new Teacher();
         teacher.setEmail("teacher@example.test");
         var users = mock(IUserService.class);
         when(users.findByEmail(admin.getEmail())).thenReturn(admin);
         when(users.findByEmail(student.getEmail())).thenReturn(student);
         when(users.findByEmail(teacher.getEmail())).thenReturn(teacher);
-        var accounts = new SchoolAccounts(users, null, null, null, null);
+        when(users.findByEmail(owner.getEmail())).thenReturn(owner);
+        var accounts = spy(new SchoolAccounts(users, null, null, null, null));
+        var studentKey = SchoolAccounts.key(student.getEmail());
+        doReturn(student).when(accounts).find(studentKey);
+        doReturn(Map.of(studentKey, new SchoolAccounts.Account(studentKey, "测试同学", "", "student")))
+            .when(accounts).directory();
+        var profiles = new AccountProfiles(directory.resolve("profiles.json").toString());
+        profiles.register(student.getEmail(), "QA001", "", true, () -> true);
         var workspace = spy(new WorkspaceAccess(users, null));
         var club = new Club();
         club.setId(1);
@@ -104,6 +117,7 @@ class ExhibitionTest {
         doReturn(List.of(club)).when(workspace).clubs(admin);
         doReturn(List.of()).when(workspace).clubs(student);
         doReturn(List.of()).when(workspace).clubs(teacher);
+        doReturn(List.of()).when(workspace).clubs(owner);
 
         var templates = new ClassLoaderTemplateResolver();
         templates.setPrefix("templates/");
@@ -122,12 +136,13 @@ class ExhibitionTest {
         when(clubs.findAll()).thenReturn(List.of(club, submissionClub));
         when(clubs.findById(2)).thenReturn(Optional.of(submissionClub));
         var mvc = MockMvcBuilders.standaloneSetup(
-            new ExhibitionController(store, accounts, workspace, clubs)
+            new ExhibitionController(store, accounts, workspace, clubs, profiles, owner.getEmail())
         )
             .setViewResolvers(views)
             .build();
 
         var adminSession = session(admin.getEmail());
+        var ownerSession = session(owner.getEmail());
         var teacherSession = session(teacher.getEmail());
         var studentSession = session(student.getEmail());
         var page = "/page/club-exhibition";
@@ -234,6 +249,39 @@ class ExhibitionTest {
                 .header("X-Workspace-Token", "test")
                 .param("club", "1")
         ).andExpect(status().isOk());
+        mvc.perform(get(page).session(ownerSession))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", "no-store"))
+            .andExpect(content().string(containsString("点赞明细 · 1 票")))
+            .andExpect(content().string(containsString("QA001")))
+            .andExpect(content().string(containsString("测试同学")));
+        for (var other : List.of(adminSession, teacherSession, studentSession)) {
+            mvc.perform(get(page).session(other))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("QA001"))))
+                .andExpect(content().string(not(containsString("/manage/vote"))));
+            mvc.perform(post("/api/club-exhibition/manage/vote/remove").session(other)
+                .header("X-Workspace-Token", "test").param("club", "1").param("account", studentKey))
+                .andExpect(status().isForbidden());
+            mvc.perform(post("/api/club-exhibition/manage/vote/add").session(other)
+                .header("X-Workspace-Token", "test").param("club", "1").param("studentNumber", "QA001"))
+                .andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/api/club-exhibition/manage/vote/remove").session(ownerSession)
+            .param("club", "1").param("account", studentKey)).andExpect(status().isForbidden());
+        mvc.perform(post("/api/club-exhibition/manage/vote/remove").session(ownerSession)
+            .header("X-Workspace-Token", "test").param("club", "1").param("account", studentKey))
+            .andExpect(status().isOk());
+        mvc.perform(get(home).session(studentSession))
+            .andExpect(content().string(containsString(">点赞</button>")))
+            .andExpect(content().string(not(containsString("你已点赞"))));
+        mvc.perform(post("/api/club-exhibition/manage/vote/add").session(ownerSession)
+            .header("X-Workspace-Token", "test").param("club", "1").param("studentNumber", "qa001"))
+            .andExpect(status().isOk());
+        mvc.perform(get(home).session(studentSession))
+            .andExpect(content().string(containsString("你已点赞")))
+            .andExpect(content().string(not(containsString("QA001"))));
+        assertEquals(2, store().read().adjustments().size());
         time = VOTING_END.minusNanos(1);
         store.vote("last-eligible-account", 1);
         mvc.perform(get(home).session(studentSession))
@@ -241,6 +289,9 @@ class ExhibitionTest {
             .andExpect(content().string(containsString("你已点赞")))
             .andExpect(content().string(not(containsString("2 个赞"))));
         time = VOTING_END;
+        mvc.perform(post("/api/club-exhibition/manage/vote/remove").session(ownerSession)
+            .header("X-Workspace-Token", "test").param("club", "1").param("account", studentKey))
+            .andExpect(status().isConflict());
         mvc.perform(get(home))
             .andExpect(status().isOk())
             .andExpect(content().string(containsString("2 个赞")))
@@ -315,7 +366,7 @@ class ExhibitionTest {
         when(clubs.findById(999)).thenReturn(Optional.empty());
 
         var mvc = MockMvcBuilders.standaloneSetup(
-            new ExhibitionController(store, accounts, workspace, clubs)
+            new ExhibitionController(store, accounts, workspace, clubs, null, "")
         ).build();
         var session = session(student.getEmail());
         var body = new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'};

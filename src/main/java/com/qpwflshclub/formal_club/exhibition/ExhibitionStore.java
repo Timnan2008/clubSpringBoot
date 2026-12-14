@@ -75,7 +75,16 @@ public class ExhibitionStore {
     }
 
     // Keep the legacy phase field so existing submission state can still be read.
-    public record State(Phase phase, Map<Integer, Entry> entries, Map<String, Integer> votes) {}
+    public record VoteAdjustment(String time, String operator, String account, int club, boolean added) {}
+
+    public record State(
+        Phase phase, Map<Integer, Entry> entries, Map<String, Integer> votes,
+        List<VoteAdjustment> adjustments
+    ) {
+        public State {
+            adjustments = adjustments == null ? List.of() : adjustments;
+        }
+    }
 
     private final ObjectMapper mapper;
     private final Path root;
@@ -131,7 +140,7 @@ public class ExhibitionStore {
         Path path = root.resolve("exhibition.json");
         return Files.exists(path)
             ? mapper.readValue(path.toFile(), State.class)
-            : new State(Phase.SUBMISSION, new LinkedHashMap<>(), new LinkedHashMap<>());
+            : new State(Phase.SUBMISSION, new LinkedHashMap<>(), new LinkedHashMap<>(), List.of());
     }
 
     Path video(String id) {
@@ -186,9 +195,7 @@ public class ExhibitionStore {
     synchronized void vote(String account, int club) throws IOException {
         State state = read();
         Entry entry = state.entries().get(club);
-        Phase phase = phaseAt(now());
-        if (phase == Phase.RESULTS) throw conflict("点赞已截止");
-        if (phase != Phase.VOTING) throw conflict("点赞尚未开放");
+        requireVotingAt(now());
         if (entry == null || !entry.approved()) throw conflict("该作品未开放点赞");
         Integer previous = state.votes().putIfAbsent(account, club);
         if (previous != null) {
@@ -196,6 +203,32 @@ public class ExhibitionStore {
             throw conflict("你的账号已为一份作品点赞");
         }
         save(state);
+    }
+
+    synchronized void adjustVote(String operator, String account, int club, boolean add) throws IOException {
+        State state = read();
+        Instant time = now();
+        requireVotingAt(time);
+        if (add) {
+            Entry entry = state.entries().get(club);
+            if (entry == null || !entry.approved()) throw conflict("该作品未开放点赞");
+            Integer previous = state.votes().putIfAbsent(account, club);
+            if (previous != null) {
+                if (previous == club) return;
+                throw conflict("该学号已为其他作品点赞，请先撤销原来的点赞");
+            }
+        } else if (!state.votes().remove(account, club)) {
+            throw conflict("这条点赞已变更，请刷新后再试");
+        }
+        var adjustments = new ArrayList<>(state.adjustments());
+        adjustments.add(new VoteAdjustment(time.toString(), operator, account, club, add));
+        save(new State(state.phase(), state.entries(), state.votes(), adjustments));
+    }
+
+    private void requireVotingAt(Instant time) {
+        Phase phase = phaseAt(time);
+        if (phase == Phase.RESULTS) throw conflict("点赞已截止");
+        if (phase != Phase.VOTING) throw conflict("点赞尚未开放");
     }
 
     private void save(State state) throws IOException {

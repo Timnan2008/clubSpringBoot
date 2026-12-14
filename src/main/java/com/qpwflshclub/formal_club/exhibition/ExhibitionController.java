@@ -5,6 +5,7 @@ import com.qpwflshclub.formal_club.Clubs.repository.ClubRepository;
 import com.qpwflshclub.formal_club.User.pojo.*;
 import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Entry;
 import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Phase;
+import com.qpwflshclub.formal_club.social.service.AccountProfiles;
 import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
 import com.qpwflshclub.formal_club.workspace.service.WorkspaceAccess;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,6 +22,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.*;
 import org.springframework.http.*;
 import org.springframework.stereotype.Controller;
@@ -46,17 +48,25 @@ public class ExhibitionController {
     private final SchoolAccounts accounts;
     private final WorkspaceAccess workspace;
     private final ClubRepository clubs;
+    private final AccountProfiles profiles;
+    private final String voteManagerKey;
+
+    public record Voter(String key, String name, String studentNumber) {}
 
     public ExhibitionController(
         ExhibitionStore store,
         SchoolAccounts accounts,
         WorkspaceAccess workspace,
-        ClubRepository clubs
+        ClubRepository clubs,
+        AccountProfiles profiles,
+        @Value("${club.exhibition-vote-manager-email:}") String voteManagerEmail
     ) {
         this.store = store;
         this.accounts = accounts;
         this.workspace = workspace;
         this.clubs = clubs;
+        this.profiles = profiles;
+        this.voteManagerKey = voteManagerEmail.isBlank() ? "" : SchoolAccounts.key(voteManagerEmail);
     }
 
     @GetMapping(PAGE)
@@ -66,7 +76,9 @@ public class ExhibitionController {
         var phase = store.phaseAt(store.now());
         var state = store.read();
         var user = viewer(request);
+        boolean manager = managesVotes(user);
         boolean admin = user instanceof Admin;
+        boolean staff = mayPreview(user);
         var manageable = user == null ? List.<Club>of() : workspace.clubs(user);
         var account = user == null ? null : SchoolAccounts.key(user.getEmail());
         var choices =
@@ -99,13 +111,29 @@ public class ExhibitionController {
         model.addAttribute("submissionStart", CHINA_DATE.format(store.submissionStart));
         model.addAttribute("deadline", CHINA_DATE.format(store.deadline.minusSeconds(1)));
         model.addAttribute("votingStart", CHINA_DATE.format(store.votingStart));
-        model.addAttribute("admin", admin);
-        model.addAttribute("staff", mayPreview(user));
+        model.addAttribute("staff", staff);
+        model.addAttribute("manager", manager);
+        model.addAttribute("mayReview", admin || manager);
+        if (manager) model.addAttribute("votersByClub", votersByClub(state));
         model.addAttribute("manageable", manageable);
         model.addAttribute("choices", choices);
         model.addAttribute("ownEntries", ownEntries);
-        model.addAttribute("entries", mayPreview(user) ? state.entries() : Map.of());
+        model.addAttribute("entries", staff ? state.entries() : Map.of());
         return "page/club-exhibition";
+    }
+
+    private Map<Integer, List<Voter>> votersByClub(ExhibitionStore.State state) {
+        if (state.votes().isEmpty()) return Map.of();
+        var directory = accounts.directory();
+        Map<Integer, List<Voter>> voters = new LinkedHashMap<>();
+        state.votes().forEach((key, club) -> {
+            var person = directory.get(key);
+            voters.computeIfAbsent(club, ignored -> new ArrayList<>()).add(new Voter(
+                key, person == null ? "账号已停用" : person.name(),
+                profiles.studentNumberForAccount(key)
+            ));
+        });
+        return voters;
     }
 
     @GetMapping(PAGE + "/home")
@@ -266,7 +294,7 @@ public class ExhibitionController {
         @RequestParam boolean approve,
         HttpServletRequest request
     ) throws IOException {
-        requireAdmin(request);
+        requireReviewer(request);
         store.review(club, video, approve);
         return Map.of("ok", "true", "message", approve ? "已审核通过" : "已撤回通过");
     }
@@ -280,6 +308,34 @@ public class ExhibitionController {
         if (!student(user)) throw SchoolAccounts.error(403, "请使用学生账号点赞");
         store.vote(SchoolAccounts.key(user.getEmail()), club);
         return Map.of("ok", "true", "message", "点赞成功");
+    }
+
+    @PostMapping(API + "/manage/vote/add")
+    @ResponseBody
+    public Map<String, String> addVote(@RequestParam int club, @RequestParam String studentNumber,
+        HttpServletRequest request) throws IOException {
+        String operator = requireVoteManager(request);
+        String account = profiles.accountForStudentNumber(studentNumber)
+            .orElseThrow(() -> SchoolAccounts.error(404, "该学号尚未绑定校园账号"));
+        if (!student(accounts.find(account))) throw SchoolAccounts.error(400, "该学号未绑定可点赞的学生账号");
+        store.adjustVote(operator, account, club, true);
+        return Map.of("ok", "true", "message", "已添加点赞");
+    }
+
+    @PostMapping(API + "/manage/vote/remove")
+    @ResponseBody
+    public Map<String, String> removeVote(@RequestParam int club, @RequestParam String account,
+        HttpServletRequest request) throws IOException {
+        String operator = requireVoteManager(request);
+        store.adjustVote(operator, account, club, false);
+        return Map.of("ok", "true", "message", "已撤销点赞");
+    }
+
+    private String requireVoteManager(HttpServletRequest request) {
+        var user = accounts.current(request);
+        if (!managesVotes(user)) throw SchoolAccounts.error(403, "没有点赞管理权限");
+        workspace.mutation(request);
+        return voteManagerKey;
     }
 
     @GetMapping({ PAGE + "/video/{id}", PAGE + "/file/{id}" })
@@ -341,16 +397,22 @@ public class ExhibitionController {
         }
     }
 
-    private void requireAdmin(HttpServletRequest request) {
-        if (!(accounts.current(request) instanceof Admin)) throw SchoolAccounts.error(
+    private void requireReviewer(HttpServletRequest request) {
+        var user = accounts.current(request);
+        if (!(user instanceof Admin) && !managesVotes(user)) throw SchoolAccounts.error(
             403,
             "仅管理员可操作"
         );
         workspace.mutation(request);
     }
 
-    private static boolean mayPreview(UserBase user) {
-        return user instanceof Admin || user instanceof Teacher;
+    private boolean managesVotes(UserBase user) {
+        return user != null && !voteManagerKey.isEmpty() &&
+            voteManagerKey.equals(SchoolAccounts.key(user.getEmail()));
+    }
+
+    private boolean mayPreview(UserBase user) {
+        return user instanceof Admin || user instanceof Teacher || managesVotes(user);
     }
 
     private static boolean student(UserBase user) {
