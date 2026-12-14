@@ -135,9 +135,10 @@ const clubs = [
       await page.locator(".club-card").count(),
       clubs.filter((c) => c.clubClass === "service").length,
     );
-    await page.mouse.move(1100, 90);
+    await nav("发现社团").hover();
     await page.waitForTimeout(250);
     const before = await card.boundingBox();
+    await page.bringToFront();
     await card.hover();
     await page.waitForTimeout(250);
     assert.ok(
@@ -175,15 +176,16 @@ const clubs = [
     await page.locator(".club-hero").waitFor();
     await page.locator(".loading-state").waitFor({ state: "hidden" });
     const pixels = page.getByRole("button", { name: "切换社团卡片" });
+    const detailBack = page.locator(".back-button");
+    await detailBack.hover();
     await pixels.hover();
-    await page.waitForTimeout(600);
-    assert.equal(await pixels.getAttribute("aria-pressed"), "true");
+    await pixels.and(page.locator('[aria-pressed="true"]')).waitFor();
     assert.equal(await page.locator(".ascii-cursor-canvas").count(), 0);
     assert.equal(await page.locator(".club-hero").getAttribute("data-club-theme"), "programming");
     await shot("club-pixels");
-    await page.mouse.move(210, 90);
-    await page.waitForTimeout(650);
-    assert.equal(await pixels.getAttribute("aria-pressed"), "false");
+    // Leave the card via a known, separate element instead of a window-dependent point.
+    await detailBack.hover();
+    await pixels.and(page.locator('[aria-pressed="false"]')).waitFor();
     await shot("club-detail");
     // 从列表中部进详情再返回：筛选、关键词和滚动位置都要回到原处
     await page.locator(".back-button").click();
@@ -194,19 +196,15 @@ const clubs = [
     );
     await page.getByRole("button", { name: "清除筛选", exact: true }).click();
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1000, 720));
-    const middle = await page.locator(".content").evaluate((e) => {
-      e.scrollTop = Math.round((e.scrollHeight - e.clientHeight) / 2);
-      return e.scrollTop;
-    });
-    const middleIndex = await page.evaluate(() => {
-      const box = document.querySelector(".content").getBoundingClientRect();
-      return [...document.querySelectorAll(".club-card")].findIndex((card) => {
-        const rect = card.getBoundingClientRect();
-        return rect.top >= box.top + 8 && rect.bottom <= box.bottom - 8;
-      });
-    });
-    assert.ok(middle > 100 && middleIndex > 0, JSON.stringify({ middle, middleIndex }));
-    await page.locator(".club-card").nth(middleIndex).click();
+    const cards = page.locator(".club-card");
+    const middleIndex = Math.floor((await cards.count()) / 2);
+    assert.ok(middleIndex > 0, "fixture must contain a middle card");
+    const middleCard = cards.nth(middleIndex);
+    await middleCard.evaluate((card) => card.scrollIntoView({ block: "center", behavior: "instant" }));
+    const middle = await page.locator(".content").evaluate((e) => e.scrollTop);
+    assert.ok(middle > 100, JSON.stringify({ middle, middleIndex }));
+    await middleCard.click();
+
     await page.locator(".back-button").click();
     await page.locator(".club-card").first().waitFor();
     await page.waitForTimeout(250);
