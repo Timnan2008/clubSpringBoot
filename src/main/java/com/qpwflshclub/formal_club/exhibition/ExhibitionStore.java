@@ -15,6 +15,9 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class ExhibitionStore {
 
+    static final int QINGYUAN_CLUB_ID = 2_000_000_002;
+    static final String QINGYUAN_CLUB_NAME = "青源制造";
+
     public enum Phase {
         UPCOMING,
         SUBMISSION,
@@ -34,6 +37,10 @@ public class ExhibitionStore {
         String submitter,
         String originalName
     ) {
+        public Entry {
+            if (club == QINGYUAN_CLUB_ID) clubName = QINGYUAN_CLUB_NAME;
+        }
+
         public Entry(
             int club,
             String clubName,

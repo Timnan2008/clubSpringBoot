@@ -174,7 +174,7 @@ class ExhibitionTest {
             .andExpect(status().isOk())
             .andExpect(content().string(containsString("社团二")))
             .andExpect(content().string(containsString(">屋顶农场</option>")))
-            .andExpect(content().string(containsString(">清源制造</option>")))
+            .andExpect(content().string(containsString(">青源制造</option>")))
             .andExpect(content().string(not(containsString("submission-access-title"))));
         mvc.perform(
             post("/api/club-exhibition/submission")
@@ -431,7 +431,7 @@ class ExhibitionTest {
 
         assertEquals(1, store.read().entries().size());
 
-        for (var extra : Map.of(2_000_000_001, "屋顶农场", 2_000_000_002, "清源制造").entrySet()) {
+        for (var extra : Map.of(2_000_000_001, "屋顶农场", 2_000_000_002, "青源制造").entrySet()) {
             int id = extra.getKey();
             mvc.perform(post("/api/club-exhibition/submission")
                 .session(session)
@@ -454,6 +454,19 @@ class ExhibitionTest {
             .andExpect(status().isOk());
         store.vote("another-account", 2_000_000_002);
         assertEquals(Set.of(2_000_000_001, 2_000_000_002), Set.copyOf(store.read().votes().values()));
+    }
+
+    @Test
+    void existingQingyuanSubmissionUsesCorrectedNameAndKeepsItsVote() throws Exception {
+        Files.writeString(directory.resolve("exhibition.json"), """
+            {"phase":"SUBMISSION","entries":{"2000000002":{"club":2000000002,
+            "clubName":"清源制造","video":"existing","approved":true}},
+            "votes":{"student":2000000002}}
+            """);
+        var state = store().read();
+        assertEquals("青源制造", state.entries().get(2_000_000_002).clubName());
+        assertEquals("existing", state.entries().get(2_000_000_002).video());
+        assertEquals(2_000_000_002, state.votes().get("student"));
     }
 
     private ExhibitionStore store() {

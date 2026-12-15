@@ -39,7 +39,7 @@ public class ExhibitionController {
     // Reserved exhibition IDs. These entries do not belong to the club directory.
     private static final List<SubmissionChoice> EXHIBITION_ONLY_CHOICES = List.of(
         new SubmissionChoice(2_000_000_001, "屋顶农场"),
-        new SubmissionChoice(2_000_000_002, "清源制造")
+        new SubmissionChoice(ExhibitionStore.QINGYUAN_CLUB_ID, ExhibitionStore.QINGYUAN_CLUB_NAME)
     );
 
     // Canonical account key. The production grant is independent of display name and role.
