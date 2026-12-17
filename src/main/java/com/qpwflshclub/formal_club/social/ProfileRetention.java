@@ -8,12 +8,22 @@ import com.qpwflshclub.formal_club.social.service.AccountProfiles;
 import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
 import java.util.HashSet;
 import java.util.Set;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-/** Drop profile rows left behind when a user row was deleted without full account cleanup. */
+/**
+ * Drop profile rows left behind when a user row was deleted without full account cleanup.
+ *
+ * <p>启动时会查账号表；本地不连数据库只看某些页面时设 {@code club.profile-retention.enabled=false} 跳过。
+ */
 @Component
+@ConditionalOnProperty(
+    name = "club.profile-retention.enabled",
+    havingValue = "true",
+    matchIfMissing = true
+)
 public class ProfileRetention {
 
     private final AccountProfiles profiles;

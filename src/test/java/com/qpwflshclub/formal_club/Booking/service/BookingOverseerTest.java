@@ -115,6 +115,7 @@ class BookingOverseerTest {
                     null,
                     null,
                     null,
+                    null,
                     1
                 )
             )

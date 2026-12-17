@@ -50,6 +50,7 @@ class BookingCancelTest {
                     null,
                     null,
                     null,
+                    null,
                     4
                 )
             )

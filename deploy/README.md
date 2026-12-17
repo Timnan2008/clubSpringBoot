@@ -17,4 +17,8 @@ python3 deploy/deploy-main.py --host root@your-server --identity /path/to/privat
 
 脚本会读取当前线上 JAR 校验值，上传新 JAR、验证 SHA-256，备份旧 JAR 和私有文件，原子替换并等待就绪；失败时恢复旧版本。默认服务器路径同上。此脚本不更新数据库或预约容器；数据库备份与迁移须单独处理。备份目录仅服务器可读，不加入 Git。
 
+### 桌面客户端安装包
+
+网站页头和首页的「下载桌面客户端」指向 `/download/desktop`，由 Spring Boot 直接返回安装包，不经过 Nginx 目录。把 `desktop` 中 `npm run dist` 生成的 `QingpuWFL-Club-Setup-<版本>.exe` 上传到服务器 `CLUB_DESKTOP_INSTALLER` 指定的目录（示例配置为 `/opt/club-app/desktop/release`）；该变量也可以直接指向单个 exe 文件。指向目录时始终下载其中版本号最新的 `QingpuWFL-Club-Setup-*.exe`，客户端升级版本后只需上传新文件，不必修改站点代码。升级客户端时保留旧 exe 或替换都可以；若目录内没有安装包，页面会提示「桌面客户端安装包暂未发布」而不是直接报错。
+
 预约源码修改后重新同步 `booking/school/` 并重启预约服务以清理 PHP 缓存。使用根目录构建的共享导航；`school/aero-shards/` 保留早期动画组件源码，其独立构建会覆盖同名导航包，应最后重新运行根目录 `npm run build`。
