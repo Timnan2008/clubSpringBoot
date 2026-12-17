@@ -97,7 +97,17 @@ function App() {
       );
     void Promise.resolve(data.acknowledge?.(target)).catch(() => {});
   };
-  const login = () => setAuth(true);
+  const authReturnFocus = useRef(null);
+  const login = (returnFocus) => {
+    authReturnFocus.current = typeof returnFocus === "function" ? returnFocus : null;
+    setAuth(true);
+  };
+  const closeAuth = () => {
+    setAuth(false);
+    const returnFocus = authReturnFocus.current;
+    authReturnFocus.current = null;
+    if (returnFocus) requestAnimationFrame(returnFocus);
+  };
   const openNotifications = () => {
     setMessagesTab("notifications");
     setPage("messages");
@@ -321,7 +331,7 @@ function App() {
             </main>
           </div>
         </div>
-        {auth && <Auth onClose={() => setAuth(false)} />}{" "}
+        {auth && <Auth onClose={closeAuth} />}{" "}
         {searchOpen && (
           <SearchDialog
             data={data}

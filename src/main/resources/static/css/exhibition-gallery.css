@@ -31,7 +31,6 @@
   max-height: 28rem;
   object-fit: contain;
 }
-.exhibition-gallery .download { display: block; width: fit-content; margin: .75rem 0; }
 .exhibition-gallery button {
   padding: .6rem 1rem;
   border: 0;

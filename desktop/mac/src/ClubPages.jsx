@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Buildings,
   ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
   Plus,
   Users,
@@ -15,6 +16,7 @@ import { categories, imageURL } from "./data";
 import { recallList, rememberList } from "./browse-memory.mjs";
 import { clubVisualMotif, clubVisualTheme } from "./clubVisualTheme";
 import { ClubConfetti, ClubOrnaments } from "./ClubOrnaments";
+import ClubLogo from "./ClubLogo";
 import { Action, Panel, Empty, ClubCard, Modal, SectionStatus } from "./components";
 import PixelTransition from "./site/PixelTransition";
 import PixelCard from "./site/PixelCard";
@@ -261,7 +263,7 @@ export function Gate({ title = "登录后使用校园服务" }) {
     </div>
   );
 }
-function ClubCloudField() {
+function useSystemReducedMotion() {
   const [reducedMotion, setReducedMotion] = useState(
     () => matchMedia("(prefers-reduced-motion: reduce)").matches,
   );
@@ -273,7 +275,10 @@ function ClubCloudField() {
     return () => preference.removeEventListener("change", change);
   }, []);
 
-  if (reducedMotion) return null;
+  return reducedMotion;
+}
+
+function ClubCloudField() {
   return (
     <iframe
       className="club-cloud-field"
@@ -286,20 +291,83 @@ function ClubCloudField() {
   );
 }
 
+function ClubJoinButton({ onApply }) {
+  const frame = useRef(null);
+  const [ready, setReady] = useState(false);
+  const [loadEffect, setLoadEffect] = useState(false);
+  const [placeholderFocused, setPlaceholderFocused] = useState(false);
+  const showPlaceholder = !ready || placeholderFocused;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLoadEffect(true), 300);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const receive = ({ source, origin, data }) => {
+      if (origin !== "null" || source !== frame.current?.contentWindow) return;
+      if (data === "club-join-ready") setReady(true);
+      if (data === "club-join-requested") {
+        onApply(() => frame.current?.contentWindow?.postMessage("club-join-focus", "*"));
+      }
+    };
+    window.addEventListener("message", receive);
+    return () => window.removeEventListener("message", receive);
+  }, [onApply]);
+
+  return (
+    <div className="club-join">
+      {showPlaceholder && (
+        <Action
+          className="club-join-placeholder"
+          onClick={() => onApply()}
+          onFocus={() => setPlaceholderFocused(true)}
+          onBlur={() => setPlaceholderFocused(false)}
+        >
+          申请加入
+          <ArrowRight size={16} aria-hidden="true" />
+        </Action>
+      )}
+      {loadEffect && (
+        <iframe
+          ref={frame}
+          className="club-join-frame"
+          title="社团申请"
+          src="./star-portal-frame.html"
+          sandbox="allow-scripts"
+          hidden={showPlaceholder}
+        />
+      )}
+    </div>
+  );
+}
+
 export function ClubDetail({ club, reducedMotion }) {
   const ui = useUI(),
     r = useResource("club", { id: club.id }),
     status = useResource("join", { id: club.id }, !!ui.data.user);
   const [applying, setApplying] = useState(false),
     [tab, setTab] = useState("intro"),
-    [failedPicture, setFailedPicture] = useState(""),
     [meme, setMeme] = useState(1);
   const c = { ...club, ...(r.data || {}) };
   const joined =
     status.data?.status === "member" || ui.data.mine.some((m) => String(m.id) === String(c.id));
   const pending = status.data?.status === "pending";
-  const picture = imageURL(c.clubItem, ui.data.info.baseURL);
-  const hasPicture = picture && picture !== failedPicture;
+  const applicationReturnFocus = useRef(null);
+  const systemReducedMotion = useSystemReducedMotion();
+  const showEffects = !reducedMotion && !systemReducedMotion && !ui.data.info.readOnly;
+  const lowPower =
+    (navigator.hardwareConcurrency > 0 && navigator.hardwareConcurrency <= 2) ||
+    (navigator.deviceMemory > 0 && navigator.deviceMemory <= 2);
+  const openApplication = (returnFocus) => {
+    if (!ui.data.user) return ui.login(returnFocus);
+    applicationReturnFocus.current = returnFocus;
+    setApplying(true);
+  };
+  const closeApplication = () => {
+    setApplying(false);
+    if (applicationReturnFocus.current) requestAnimationFrame(applicationReturnFocus.current);
+  };
   const clubId = Number(c.id);
   const heroTheme = clubVisualTheme(c);
   const description = plain(c.clubDescription) || plain(c.sortDescription);
@@ -310,13 +378,7 @@ export function ClubDetail({ club, reducedMotion }) {
     ["副社长", c.vicePresident, c.vicePresidentEn],
     ["指导老师", c.teacher, c.teacherEn],
   ].filter(([, name]) => name);
-  const emblem = (
-    <img
-      src={hasPicture ? picture : "../assets/crest.svg"}
-      alt={hasPicture ? `${c.clubName}标志` : "青浦世外校徽"}
-      onError={hasPicture ? () => setFailedPicture(picture) : undefined}
-    />
-  );
+  const emblem = <ClubLogo club={c} base={ui.data.info.baseURL} />;
   return (
     <>
       <button className="text-button accent back-button" onClick={() => ui.backFromClub()}>
@@ -324,7 +386,7 @@ export function ClubDetail({ club, reducedMotion }) {
         返回社团
       </button>
       <section className="club-hero" data-club-theme={heroTheme}>
-        {!reducedMotion && !ui.data.info.readOnly && <ClubCloudField />}
+        {showEffects && !lowPower && <ClubCloudField />}
         <ClubOrnaments motif={clubVisualMotif(c, heroTheme)} />
         <ClubConfetti key={clubId} />
         <div className="club-emblem">
@@ -342,7 +404,7 @@ export function ClubDetail({ club, reducedMotion }) {
           ) : (
             <PixelTransition
               className="site-logo-card"
-              gridSize={10}
+              gridSize={16}
               onActivate={() => setMeme((n) => (n % 3) + 1)}
               firstContent={<div className="club-pixel-front">{emblem}</div>}
               secondContent={
@@ -363,21 +425,16 @@ export function ClubDetail({ club, reducedMotion }) {
           {c.sortDescription && <p className="hero-slogan">{c.sortDescription}</p>}
         </div>
         <div className="club-hero-action">
-          <Action
-            disabled={joined || pending}
-            onClick={() => (ui.data.user ? setApplying(true) : ui.login())}
-          >
-            {joined ? (
-              "已加入"
-            ) : pending ? (
-              "申请已提交"
-            ) : (
-              <>
-                <Plus size={18} />
-                申请加入
-              </>
-            )}
-          </Action>
+          {joined || pending ? (
+            <Action disabled>{joined ? "已加入" : "申请已提交"}</Action>
+          ) : showEffects ? (
+            <ClubJoinButton onApply={openApplication} />
+          ) : (
+            <Action onClick={() => openApplication()}>
+              <Plus size={18} />
+              申请加入
+            </Action>
+          )}
           {joined && (
             <Action secondary onClick={() => ui.navigate("workspace")}>
               管理与活动
@@ -463,7 +520,7 @@ export function ClubDetail({ club, reducedMotion }) {
         )}
       </ResourceState>
       {applying && (
-        <Modal title={`申请加入 · ${c.clubName}`} onClose={() => setApplying(false)}>
+        <Modal title={`申请加入 · ${c.clubName}`} onClose={closeApplication}>
           <p className="detail-text">向社团介绍一下你自己，负责人审核后会通知你。</p>
           <Form
             label="提交申请"

@@ -33,8 +33,9 @@ import {
   UserGear,
   ChatTeardropText,
 } from "@phosphor-icons/react";
-import { categories, imageURL, eventStatus } from "./data";
+import { categories, eventStatus } from "./data";
 import { useUI } from "./ui";
+import ClubLogo from "./ClubLogo";
 
 export const icons = {
   home: House,
@@ -289,22 +290,10 @@ export function SectionStatus({ source, hasData = true, label = "内容", onRetr
   );
 }
 export function ClubCard({ club, base, onOpen }) {
-  const [failed, setFailed] = useState(false);
-  const source = imageURL(club.clubItem, base);
   return (
     <button className="club-card" onClick={() => onOpen(club)}>
       <div className="club-cover">
-        {source && !failed ? (
-          <img
-            src={source}
-            alt={club.clubName || club.name}
-            loading="lazy"
-            decoding="async"
-            onError={() => setFailed(true)}
-          />
-        ) : (
-          <span>{(club.clubName || club.name || "社").slice(0, 1)}</span>
-        )}
+        <ClubLogo club={club} base={base} />
       </div>
       <div className="club-card-body">
         <span className="club-category">

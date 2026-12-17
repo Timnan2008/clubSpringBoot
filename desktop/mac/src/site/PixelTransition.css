@@ -25,6 +25,7 @@
 .pixelated-image-card__active {
   z-index: 2;
   visibility: hidden;
+  opacity: 0;
 }
 .pixelated-image-card__pixels {
   z-index: 3;

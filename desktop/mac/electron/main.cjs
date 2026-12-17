@@ -74,7 +74,11 @@ const remoteSession = () =>
 const indexPath = path.join(__dirname, "..", "dist", "index.html");
 const localURL = pathToFileURL(indexPath).href;
 const playerURL = pathToFileURL(path.join(__dirname, "..", "dist", "player.html")).href;
-const cloudFrameURL = new URL("cloud-field-frame.html", localURL).href;
+const effectFrameURLs = new Set([
+  new URL("cloud-field-frame.html", localURL).href,
+  new URL("star-portal-frame.html", localURL).href,
+  "about:srcdoc",
+]);
 const client = preview
   ? require("./preview.cjs").createPreviewClient(previewRole)
   : createClient(createCampusTransport(remoteSession, base));
@@ -233,7 +237,7 @@ function createWindow() {
   });
   mainWindow.webContents.on("will-navigate", (event) => event.preventDefault());
   mainWindow.webContents.on("will-frame-navigate", (event) => {
-    if (event.isMainFrame || (event.url !== cloudFrameURL && event.url !== "about:srcdoc")) {
+    if (event.isMainFrame || !effectFrameURLs.has(event.url)) {
       event.preventDefault();
     }
   });
@@ -241,7 +245,7 @@ function createWindow() {
     const contents = mainWindow.webContents;
     const focused = contents.focusedFrame;
     if (
-      (focused?.url === cloudFrameURL || focused?.url === "about:srcdoc") &&
+      effectFrameURLs.has(focused?.url) &&
       input.type === "keyDown" && (input.control || input.meta) && input.key.toLowerCase() === "k"
     ) {
       event.preventDefault();

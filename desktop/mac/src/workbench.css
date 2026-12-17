@@ -647,7 +647,7 @@ textarea {
   border: 1px solid transparent;
   border-radius: 20px;
   background:
-    linear-gradient(113deg, var(--panel) 34%, color-mix(in srgb, var(--club-tone) 16%, var(--panel))) padding-box,
+    linear-gradient(var(--panel), var(--panel)) padding-box,
     linear-gradient(122deg, var(--edge) 28%, var(--club-tone), var(--club-gold) 78%, var(--club-second)) border-box;
   box-shadow: 0 16px 40px var(--shadow-color);
   position: relative;
@@ -661,7 +661,6 @@ textarea {
   height: 100%;
   border: 0;
   border-radius: inherit;
-  mask-image: linear-gradient(90deg, transparent 12%, #000 85%);
 }
 .club-hero:has(.club-cloud-field)::before {
   display: none;
@@ -673,58 +672,7 @@ textarea {
   z-index: -1;
   border-radius: 0 19px 19px 0;
   pointer-events: none;
-  background:
-    var(--club-pattern),
-    radial-gradient(ellipse at 84% 92%, color-mix(in srgb, var(--club-second) 27%, transparent), transparent 61%),
-    radial-gradient(ellipse at 93% 4%, color-mix(in srgb, var(--club-gold) 27%, transparent), transparent 60%);
-  mask-image: linear-gradient(90deg, transparent, #000 60%);
-}
-.club-hero::after {
-  content: "";
-  position: absolute;
-  inset: 12px 12px auto auto;
-  width: min(152px, 30%);
-  aspect-ratio: 1;
-  z-index: -1;
-  border: 1px solid var(--club-mark);
-  border-radius: 50%;
-  outline: 1px solid var(--club-line);
-  outline-offset: -8px;
-  mask-image: linear-gradient(226deg, #000 22%, transparent 76%);
-  pointer-events: none;
-  opacity: 0.72;
-}
-.club-hero:has(.club-emblem:is(:hover, :focus-within))::after {
-  opacity: 1;
-}
-.club-hero[data-club-theme="study"]::after,
-.club-hero[data-club-theme="programming"]::after {
-  border-radius: 6px;
-}
-.club-hero[data-club-theme="creativity"]::after {
-  border: 0;
-  border-radius: 0;
-  outline: 0;
-  background: repeating-linear-gradient(
-    132deg,
-    transparent 0 7px,
-    var(--club-mark) 7px 8px,
-    transparent 8px 14px
-  );
-}
-.club-hero[data-club-theme="activity"]::after {
-  width: min(224px, 42%);
-  aspect-ratio: 1.65;
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 16px var(--club-line);
-}
-.club-hero[data-club-theme="engineering"]::after {
-  border-style: dashed;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .app:not(.reduced) .club-hero::after {
-    transition: opacity 160ms ease-out;
-  }
+  background: var(--club-pattern);
 }
 .club-hero[data-club-theme="study"] {
   --club-tone: light-dark(#37748d, #65b6d0);
@@ -782,18 +730,6 @@ textarea {
   --club-second: light-dark(#ab4b76, #f28ab1);
   --club-pattern: none;
 }
-.club-hero[data-club-theme="music"] .club-emblem {
-  padding-block-start: 20px;
-}
-.club-hero[data-club-theme="music"]::after {
-  width: min(260px, 45%);
-  aspect-ratio: 1.5;
-  inset: auto 8px 8px auto;
-  border-style: double;
-  border-width: 3px;
-  outline-offset: -13px;
-  mask-image: linear-gradient(318deg, #000 12%, transparent 85%);
-}
 .club-ornaments {
   position: absolute;
   inset: 0 0 0 47%;
@@ -802,88 +738,52 @@ textarea {
   pointer-events: none;
   z-index: 1;
 }
-.club-ornament-rays {
-  position: absolute;
-  inset: auto 0 0 auto;
-  width: min(64%, 280px);
-  aspect-ratio: 1;
-  border-inline-end: 1px solid var(--club-gold);
-  background:
-    repeating-linear-gradient(128deg, transparent 0 14px, color-mix(in srgb, var(--club-gold) 52%, transparent) 14px 15px, transparent 15px 20px),
-    linear-gradient(135deg, transparent 40%, color-mix(in srgb, var(--club-second) 18%, transparent));
-  mask-image: radial-gradient(ellipse at 100% 100%, #000 10%, transparent 68%);
-}
 .club-motif {
   position: absolute;
-  inset: 20px 20px auto auto;
-  width: clamp(44px, 6vw, 78px);
-  aspect-ratio: 1;
+  inset: 24px 24px auto auto;
   display: grid;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--club-gold) 56%, var(--edge));
-  border-radius: 24% 41% 28% 38%;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--club-tone) 24%, var(--panel)), color-mix(in srgb, var(--club-second) 21%, var(--panel)));
-  color: light-dark(var(--club-tone), var(--club-gold));
-  box-shadow: 0 5px 16px var(--shadow-color), inset 0 1px color-mix(in srgb, white 20%, transparent);
-  transform: rotate(10deg);
+  width: 28px;
+  height: 28px;
+  color: var(--club-tone);
+  opacity: 0.85;
 }
 .club-motif > svg {
-  width: 60%;
-  height: 60%;
+  width: 100%;
+  height: 100%;
 }
-.club-ornament-spark {
-  position: absolute;
-  width: clamp(16px, 2.6vw, 35px);
-  height: auto;
-  color: var(--club-gold);
-}
-.club-ornament-spark-top {
-  inset: 15px auto auto 13%;
-}
-.club-ornament-spark-bottom {
-  inset: auto 13% 14px auto;
-  color: var(--club-second);
+.club-hero:has(.club-cloud-field) .club-motif {
+  color: #e6d6b7;
 }
 .club-staff {
   position: absolute;
-  inset: auto 21% 4% 2%;
-  height: 40px;
-  color: var(--club-gold);
-  background: repeating-linear-gradient(color-mix(in srgb, var(--club-tone) 58%, transparent) 0 1px, transparent 1px 9px);
-  mask-image: linear-gradient(90deg, transparent, #000 20%, #000 85%, transparent);
-  opacity: 0.84;
-  transform: rotate(-8deg);
+  inset: auto 8% 18px auto;
+  width: 44%;
+  height: 36px;
+  color: var(--club-tone);
+  background: repeating-linear-gradient(
+    to bottom,
+    color-mix(in srgb, currentColor 38%, transparent) 0 1px,
+    transparent 1px 8px
+  ) center / 100% 33px no-repeat;
+  opacity: 0.72;
 }
-.club-hero:has(.club-emblem:is(:hover, :focus-within)) .club-staff {
-  opacity: 1;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .app:not(.reduced) .club-staff {
-    transition: opacity 160ms ease-out;
-  }
+.club-hero:has(.club-cloud-field) .club-staff {
+  color: #dec8a9;
 }
 .club-staff > svg {
   position: absolute;
-  right: 12%;
-  top: -3px;
-  width: 27px;
-  height: 27px;
-}
-.club-staff > svg:nth-child(2) {
-  right: 29%;
-  top: 2px;
-  color: var(--club-second);
-}
-.club-staff > svg:nth-child(3) {
-  right: 46%;
-  top: 11px;
-  color: var(--club-tone);
+  top: 1px;
+  right: 22%;
+  width: 24px;
+  height: 24px;
 }
 .club-staff > .club-melody {
-  inset: 3px auto auto 10%;
-  width: 35%;
-  height: 34px;
-  color: var(--club-second);
+  top: 4px;
+  right: auto;
+  left: 12%;
+  width: 38%;
+  height: 27px;
 }
 .club-confetti {
   display: none;
@@ -908,7 +808,7 @@ textarea {
     border-radius: 2px;
     background: linear-gradient(100deg, white -15%, var(--ribbon-color) 48%, color-mix(in srgb, var(--ribbon-color) 77%, black));
     opacity: 0;
-    animation: club-ribbon-burst 1050ms var(--ribbon-delay) cubic-bezier(0.17, 0.55, 0.35, 1) both;
+    animation: club-ribbon-burst 1050ms calc(var(--ribbon-delay) + 120ms) cubic-bezier(0.17, 0.55, 0.35, 1) both;
   }
   .club-confetti > i:nth-child(3n) {
     width: 5px;
@@ -963,6 +863,13 @@ textarea {
   color: var(--text-secondary);
   font-size: calc(12px * var(--font-scale, 1));
   letter-spacing: 0;
+}
+.club-hero:has(.club-cloud-field) .club-hero-copy {
+  color: #fff;
+}
+.club-hero:has(.club-cloud-field) .club-hero-copy > p,
+.club-hero:has(.club-cloud-field) .club-hero-copy .detail-label {
+  color: #e5deed;
 }
 .detail-label {
   font-size: 11px;
@@ -1044,6 +951,49 @@ textarea {
 }
 .club-detail-tabs {
   margin: 0 0 16px;
+}
+.club-join {
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-items: start;
+  inline-size: min(160px, 100%);
+  block-size: 64px;
+}
+.club-join .club-join-placeholder {
+  display: inline-flex;
+  align-items: center;
+  align-self: start;
+  justify-content: center;
+  min-height: 44px;
+  margin-inline-start: 19px;
+  padding: 12px 24px;
+  gap: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .9), rgba(240, 220, 205, .9) 50%, rgba(220, 240, 255, .9));
+  box-shadow: 0 0 20px rgba(255, 255, 255, .15), inset 0 1px 0 rgba(255, 255, 255, .6);
+  color: #0d0a12;
+  font-family: Inter, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  transition: box-shadow .4s ease;
+}
+.club-join .club-join-placeholder:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, .9), rgba(240, 220, 205, .9) 50%, rgba(220, 240, 255, .9));
+  box-shadow: 0 0 30px rgba(255, 220, 180, .35), inset 0 1px 0 rgba(255, 255, 255, .8);
+  color: #0d0a12;
+}
+.club-join-frame {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: -16px;
+  inline-size: calc(100% + 16px);
+  block-size: 100%;
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
 }
 .club-detail-tabs button {
   min-height: 44px;
@@ -1674,9 +1624,6 @@ textarea {
   .club-emblem {
     grid-column: 1;
     grid-row: 3;
-  }
-  .club-hero[data-club-theme="music"] .club-emblem {
-    padding-block-start: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

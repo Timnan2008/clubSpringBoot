@@ -222,3 +222,14 @@ header p { color: #f1def8; }
     to { opacity: 1; transform: translateY(0); }
   }
 }
+
+
+.vote-management { margin: .65rem 0 1rem; }
+.vote-management summary { width: fit-content; padding: .35rem 0; cursor: pointer; color: var(--accent); }
+.managed-voters { padding-left: 1rem; }
+.managed-voters li { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .75rem; }
+.managed-voters span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.managed-voters button { background: transparent; color: var(--accent); border-color: var(--line); }
+.add-vote { display: flex; flex-wrap: wrap; align-items: end; max-width: 29rem; margin-top: .8rem; }
+.add-vote label { flex: 1 1 12rem; }
+.add-vote .form-status { flex-basis: 100%; }

@@ -5,6 +5,7 @@ import com.qpwflshclub.formal_club.Clubs.repository.ClubRepository;
 import com.qpwflshclub.formal_club.User.pojo.*;
 import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Entry;
 import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Phase;
+import com.qpwflshclub.formal_club.social.service.AccountProfiles;
 import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
 import com.qpwflshclub.formal_club.workspace.service.WorkspaceAccess;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,6 +22,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.*;
 import org.springframework.http.*;
 import org.springframework.stereotype.Controller;
@@ -34,6 +36,16 @@ public class ExhibitionController {
 
     private static final String PAGE = "/page/club-exhibition";
     private static final String API = "/api/club-exhibition";
+    // Reserved exhibition IDs. These entries do not belong to the club directory.
+    private static final List<SubmissionChoice> EXHIBITION_ONLY_CHOICES = List.of(
+        new SubmissionChoice(2_000_000_001, "屋顶农场"),
+        new SubmissionChoice(ExhibitionStore.QINGYUAN_CLUB_ID, ExhibitionStore.QINGYUAN_CLUB_NAME)
+    );
+
+    // Canonical account key. The production grant is independent of display name and role.
+    private static final String VOTE_MANAGER_KEY =
+        "3c177b456aa7cfe266c4d4a6acb7919d0304cf0747f79c51722313393c872ea1";
+
     private static final DateTimeFormatter CHINA_DATE = DateTimeFormatter.ofPattern(
         "M 月 d 日"
     ).withZone(ZoneId.of("Asia/Shanghai"));
@@ -46,17 +58,38 @@ public class ExhibitionController {
     private final SchoolAccounts accounts;
     private final WorkspaceAccess workspace;
     private final ClubRepository clubs;
+    private final AccountProfiles profiles;
+    private final String voteManagerKey;
 
+    public record SubmissionChoice(int id, String clubName) {}
+
+    public record Voter(String key, String name, String studentNumber) {}
+
+    @Autowired
     public ExhibitionController(
         ExhibitionStore store,
         SchoolAccounts accounts,
         WorkspaceAccess workspace,
-        ClubRepository clubs
+        ClubRepository clubs,
+        AccountProfiles profiles
+    ) {
+        this(store, accounts, workspace, clubs, profiles, VOTE_MANAGER_KEY);
+    }
+
+    ExhibitionController(
+        ExhibitionStore store,
+        SchoolAccounts accounts,
+        WorkspaceAccess workspace,
+        ClubRepository clubs,
+        AccountProfiles profiles,
+        String voteManagerKey
     ) {
         this.store = store;
         this.accounts = accounts;
         this.workspace = workspace;
         this.clubs = clubs;
+        this.profiles = profiles;
+        this.voteManagerKey = voteManagerKey;
     }
 
     @GetMapping(PAGE)
@@ -66,22 +99,14 @@ public class ExhibitionController {
         var phase = store.phaseAt(store.now());
         var state = store.read();
         var user = viewer(request);
+        boolean manager = managesVotes(user);
         boolean admin = user instanceof Admin;
+        boolean canDownload = staff(user);
         var manageable = user == null ? List.<Club>of() : workspace.clubs(user);
         var account = user == null ? null : SchoolAccounts.key(user.getEmail());
-        var choices =
-            user == null || phase != Phase.SUBMISSION
-                ? List.<Club>of()
-                : clubs
-                      .findAll()
-                      .stream()
-                      .sorted(
-                          Comparator.comparing(
-                              Club::getClubName,
-                              Comparator.nullsLast(Collator.getInstance(Locale.SIMPLIFIED_CHINESE))
-                          )
-                      )
-                      .toList();
+        var choices = user != null && phase == Phase.SUBMISSION
+            ? submissionChoices()
+            : List.<SubmissionChoice>of();
         var ownEntries =
             account == null
                 ? List.<Entry>of()
@@ -99,13 +124,42 @@ public class ExhibitionController {
         model.addAttribute("submissionStart", CHINA_DATE.format(store.submissionStart));
         model.addAttribute("deadline", CHINA_DATE.format(store.deadline.minusSeconds(1)));
         model.addAttribute("votingStart", CHINA_DATE.format(store.votingStart));
-        model.addAttribute("admin", admin);
-        model.addAttribute("staff", mayPreview(user));
+        model.addAttribute("staff", canDownload || manager);
+        model.addAttribute("canDownload", canDownload);
+        model.addAttribute("manager", manager);
+        model.addAttribute("mayReview", admin || manager);
+        if (manager) model.addAttribute("votersByClub", votersByClub(state));
         model.addAttribute("manageable", manageable);
         model.addAttribute("choices", choices);
         model.addAttribute("ownEntries", ownEntries);
-        model.addAttribute("entries", mayPreview(user) ? state.entries() : Map.of());
+        model.addAttribute("entries", canDownload || manager ? state.entries() : Map.of());
         return "page/club-exhibition";
+    }
+
+    private List<SubmissionChoice> submissionChoices() {
+        var choices = new ArrayList<SubmissionChoice>();
+        clubs.findAll().stream()
+            .sorted(Comparator.comparing(
+                Club::getClubName, Comparator.nullsLast(Collator.getInstance(Locale.SIMPLIFIED_CHINESE))
+            ))
+            .map(club -> new SubmissionChoice(club.getId(), club.getClubName()))
+            .forEach(choices::add);
+        choices.addAll(EXHIBITION_ONLY_CHOICES);
+        return choices;
+    }
+
+    private Map<Integer, List<Voter>> votersByClub(ExhibitionStore.State state) {
+        if (state.votes().isEmpty()) return Map.of();
+        var directory = accounts.directory();
+        Map<Integer, List<Voter>> voters = new LinkedHashMap<>();
+        state.votes().forEach((key, club) -> {
+            var person = directory.get(key);
+            voters.computeIfAbsent(club, ignored -> new ArrayList<>()).add(new Voter(
+                key, person == null ? "账号已停用" : person.name(),
+                profiles.studentNumberForAccount(key)
+            ));
+        });
+        return voters;
     }
 
     @GetMapping(PAGE + "/home")
@@ -198,10 +252,17 @@ public class ExhibitionController {
         var user = accounts.current(request);
         workspace.mutation(request);
         store.requireSubmissionAt(receivedAt);
-        var selected = clubs
-            .findById(club)
-            .orElseThrow(() -> SchoolAccounts.error(400, "请选择有效社团"));
-        boolean canManageClub = canManage(workspace.clubs(user), club);
+        var exhibitionChoice = EXHIBITION_ONLY_CHOICES.stream()
+            .filter(choice -> choice.id() == club)
+            .findFirst();
+        String clubName = exhibitionChoice.map(SubmissionChoice::clubName).orElseGet(() ->
+            clubs.findById(club)
+                .orElseThrow(() -> SchoolAccounts.error(400, "请选择有效社团"))
+                .getClubName()
+        );
+        boolean canManageClub = exhibitionChoice.isPresent()
+            ? user instanceof Admin || managesVotes(user)
+            : canManage(workspace.clubs(user), club);
         String name = cleanFilename(filename);
         String id = UUID.randomUUID().toString();
         Path input = store.stagingFile();
@@ -215,7 +276,7 @@ public class ExhibitionController {
             var previous = store.submit(
                 new Entry(
                     club,
-                    selected.getClubName(),
+                    clubName,
                     "",
                     "",
                     id,
@@ -266,7 +327,7 @@ public class ExhibitionController {
         @RequestParam boolean approve,
         HttpServletRequest request
     ) throws IOException {
-        requireAdmin(request);
+        requireReviewer(request);
         store.review(club, video, approve);
         return Map.of("ok", "true", "message", approve ? "已审核通过" : "已撤回通过");
     }
@@ -280,6 +341,34 @@ public class ExhibitionController {
         if (!student(user)) throw SchoolAccounts.error(403, "请使用学生账号点赞");
         store.vote(SchoolAccounts.key(user.getEmail()), club);
         return Map.of("ok", "true", "message", "点赞成功");
+    }
+
+    @PostMapping(API + "/manage/vote/add")
+    @ResponseBody
+    public Map<String, String> addVote(@RequestParam int club, @RequestParam String studentNumber,
+        HttpServletRequest request) throws IOException {
+        String operator = requireVoteManager(request);
+        String account = profiles.accountForStudentNumber(studentNumber)
+            .orElseThrow(() -> SchoolAccounts.error(404, "该学号尚未绑定校园账号"));
+        if (!student(accounts.find(account))) throw SchoolAccounts.error(400, "该学号未绑定可点赞的学生账号");
+        store.adjustVote(operator, account, club, true);
+        return Map.of("ok", "true", "message", "已添加点赞");
+    }
+
+    @PostMapping(API + "/manage/vote/remove")
+    @ResponseBody
+    public Map<String, String> removeVote(@RequestParam int club, @RequestParam String account,
+        HttpServletRequest request) throws IOException {
+        String operator = requireVoteManager(request);
+        store.adjustVote(operator, account, club, false);
+        return Map.of("ok", "true", "message", "已撤销点赞");
+    }
+
+    private String requireVoteManager(HttpServletRequest request) {
+        var user = accounts.current(request);
+        if (!managesVotes(user)) throw SchoolAccounts.error(403, "没有点赞管理权限");
+        workspace.mutation(request);
+        return voteManagerKey;
     }
 
     @GetMapping({ PAGE + "/video/{id}", PAGE + "/file/{id}" })
@@ -297,11 +386,14 @@ public class ExhibitionController {
             .filter(item -> item.video().equals(id))
             .findFirst()
             .orElseThrow(() -> SchoolAccounts.error(404, "作品不存在"));
-        if ((!entry.approved() || !publicPhase(store.phaseAt(store.now()))) &&
-            !mayPreview(viewer(request))) {
+        boolean staff = staff(viewer(request));
+        if (!staff && (!entry.approved() || !publicPhase(store.phaseAt(store.now())))) {
             throw SchoolAccounts.error(404, "作品不存在");
         }
         ExhibitionFile format = entry.fileFormat();
+        if (!staff && (download || format.attachment)) {
+            throw SchoolAccounts.error(403, "仅教师和管理员可下载作品");
+        }
         Path path = store.file(id, format);
         if (!Files.isRegularFile(path)) throw SchoolAccounts.error(404, "作品不存在");
         var response = ResponseEntity.ok().contentType(
@@ -341,15 +433,21 @@ public class ExhibitionController {
         }
     }
 
-    private void requireAdmin(HttpServletRequest request) {
-        if (!(accounts.current(request) instanceof Admin)) throw SchoolAccounts.error(
+    private void requireReviewer(HttpServletRequest request) {
+        var user = accounts.current(request);
+        if (!(user instanceof Admin) && !managesVotes(user)) throw SchoolAccounts.error(
             403,
             "仅管理员可操作"
         );
         workspace.mutation(request);
     }
 
-    private static boolean mayPreview(UserBase user) {
+    private boolean managesVotes(UserBase user) {
+        return user != null && !voteManagerKey.isEmpty() &&
+            voteManagerKey.equals(SchoolAccounts.key(user.getEmail()));
+    }
+
+    private static boolean staff(UserBase user) {
         return user instanceof Admin || user instanceof Teacher;
     }
 

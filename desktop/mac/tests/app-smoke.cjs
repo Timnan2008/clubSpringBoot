@@ -60,19 +60,36 @@ const assert = require("node:assert/strict"),
     await page.locator(".club-card").click();
     await page.getByRole("heading", { name: "关于这个社团", exact: true }).waitFor();
     const cloud = page.locator(".club-cloud-field");
+    const joinFrame = page.locator(".club-join-frame");
+    const starPortal = page.frameLocator(".club-join-frame").frameLocator("iframe");
+    const joinButton = starPortal.getByRole("button", { name: "申请加入", exact: true });
     await cloud.waitFor({ state: "visible" });
     assert.equal(await cloud.getAttribute("src"), "./cloud-field-frame.html");
     assert.equal(await cloud.getAttribute("sandbox"), "allow-scripts");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await cloud.waitFor({ state: "detached" });
+    await joinFrame.waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "申请加入", exact: true }).waitFor();
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await cloud.waitFor({ state: "visible" });
+    await joinFrame.waitFor({ state: "visible" });
+    assert.equal(await joinFrame.getAttribute("src"), "./star-portal-frame.html");
+    assert.equal(await joinFrame.getAttribute("sandbox"), "allow-scripts");
+    for (const id of ["ambient-starfield", "portal-stars"]) {
+      const canvas = starPortal.locator("#" + id);
+      assert.equal(await canvas.evaluate((element) => getComputedStyle(element).display), "none");
+    }
+    for (const selector of ["html", "body"]) {
+      assert.equal(await starPortal.locator(selector).evaluate((element) =>
+        getComputedStyle(element).backgroundColor,
+      ), "rgba(0, 0, 0, 0)");
+    }
     await page.locator(".leader-grid").count();
     await page.screenshot({ path: "qa/club-detail.png" });
-    await page.getByRole("button", { name: "登录", exact: true }).click();
-    await page.getByRole("dialog").waitFor();
+    await joinButton.click();
+    await page.getByRole("dialog", { name: "登录校园账号" }).waitFor();
     await page.screenshot({ path: "qa/login.png" });
-    assert.equal(await page.locator("iframe:not(.club-cloud-field),webview").count(), 0);
+    assert.equal(await page.locator("iframe:not(.club-cloud-field, .club-join-frame),webview").count(), 0);
     assert.equal(
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length),
       1,
@@ -323,10 +340,17 @@ const assert = require("node:assert/strict"),
     await page.getByRole("button", { name: "发现社团", exact: true }).click();
     await page.locator(".catalog-filters").getByRole("button", { name: "学术", exact: true }).click();
     await page.locator(".club-card").first().click();
-    await page.getByRole("button", { name: "申请加入", exact: true }).click();
+    await joinFrame.waitFor({ state: "visible" });
+    await joinButton.press("Space");
+    await page.getByRole("dialog", { name: "申请加入 · 编程社" }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "detached" });
+    await starPortal.locator(".holo-btn:focus").waitFor();
+    await joinButton.press("Enter");
     await page.getByRole("textbox", { name: "想对社团说的话" }).fill("希望一起写代码");
     await page.getByRole("button", { name: "提交申请" }).click();
     await page.getByRole("button", { name: "申请已提交", exact: true }).waitFor();
+    await joinFrame.waitFor({ state: "detached" });
     await page.getByRole("button", { name: "活动日程", exact: true }).click();
     await page.getByRole("button", { name: "添加个人日程" }).click();
     await page.getByRole("textbox", { name: "名称", exact: true }).fill("测试日程");

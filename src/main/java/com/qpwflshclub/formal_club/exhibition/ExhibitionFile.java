@@ -29,6 +29,10 @@ public enum ExhibitionFile {
         this.attachment = attachment;
     }
 
+    public boolean onlinePreview() {
+        return !attachment;
+    }
+
     public boolean inlineImage() {
         return this == IMAGE || this == PNG;
     }
