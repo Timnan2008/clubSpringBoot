@@ -542,6 +542,47 @@ class SocialTest {
     }
 
     @Test
+    void unreadCountsIncomingMessagesAndReadClearsOnlyWhatWasSeen() throws Exception {
+        String aliceKey = SchoolAccounts.key(alice.getEmail()),
+            bobKey = SchoolAccounts.key(bob.getEmail());
+        var first = store.message(aliceKey, bobKey, "e2ee:v1:first");
+        var second = store.message(aliceKey, bobKey, "e2ee:v1:second");
+        actor(bob);
+        var inbox = social.inbox(request);
+        assertThat(inbox).hasSize(1);
+        // 收信：未读按对方发来的条数累加
+        assertThat(unreadOf(inbox, aliceKey)).isEqualTo(2L);
+        // 打开会话：游标只到打开那一刻看到的最后一条
+        var receipt = social.read(aliceKey, new SocialController.ReadInput(first.id()), request);
+        assertThat(receipt.get("marked")).isEqualTo(1);
+        assertThat(receipt.get("unread")).isEqualTo(1L);
+        assertThat(store.snapshot().messages().getFirst().read()).isTrue();
+        // 打开之后才到的那条仍然未读：不能被当成已读一起清掉
+        assertThat(store.snapshot().messages().get(1).read()).isFalse();
+        assertThat(unreadOf(social.inbox(request), aliceKey)).isEqualTo(1L);
+        // 再打开一次（游标到最新一条）：未读清零，并且已读状态落盘
+        social.read(aliceKey, new SocialController.ReadInput(second.id()), request);
+        assertThat(unreadOf(social.inbox(request), aliceKey)).isZero();
+        assertThat(new SocialStore(new ObjectMapper(), dir.toString()).snapshot().messages())
+            .allMatch(SocialStore.Message::read);
+        // 发送方自己不产生未读：发送结果和新消息未读是两件事
+        actor(alice);
+        assertThat(unreadOf(social.inbox(request), bobKey)).isZero();
+    }
+
+    /** 从 /inbox 结果里取某个对端的未读数；找不到会话返回 -1，方便断言失败时看出问题。 */
+    private long unreadOf(List<Map<String, Object>> inbox, String peer) {
+        return inbox
+            .stream()
+            .filter(row ->
+                row.get("account") instanceof SchoolAccounts.Account a && a.id().equals(peer)
+            )
+            .mapToLong(row -> ((Number) row.get("unread")).longValue())
+            .findFirst()
+            .orElse(-1L);
+    }
+
+    @Test
     void studentsCannotInviteAndRecipientMustAccept() throws Exception {
         var input = new SocialController.InviteInput(
             1,

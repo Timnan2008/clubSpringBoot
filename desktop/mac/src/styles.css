@@ -32,6 +32,15 @@ select:focus-visible {
   outline: 2px solid var(--accent-border);
   outline-offset: 3px;
 }
+/* 换页后焦点会落到页面标题上，键盘用户能看清自己在哪；鼠标操作不显示这圈描边 */
+.content h1:focus {
+  outline: none;
+}
+.content h1:focus-visible {
+  outline: 2px solid var(--accent-border);
+  outline-offset: 6px;
+  border-radius: 6px;
+}
 button {
   transition:
     background 0.16s,
@@ -177,8 +186,69 @@ button:active:not(:disabled) {
   line-height: 1;
   box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
 }
-.sidebar-bottom {
+/* 折叠成图标模式：只留主导航，低频入口收进「更多」；选中态和未读仍然可见 */
+.sidebar.collapsed {
+  width: 64px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.sidebar.collapsed .school-brand {
+  justify-content: center;
+  margin: 0 auto 16px;
+}
+.sidebar.collapsed .school-brand > div,
+.sidebar.collapsed .sidebar-label,
+.sidebar.collapsed .nav-item > span,
+.sidebar.collapsed .sidebar-toggle > span {
+  display: none;
+}
+.sidebar.collapsed .nav-item {
+  justify-content: center;
+  gap: 0;
+  padding: 9px 0;
+}
+.sidebar.collapsed .nav-item .badge {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  min-width: 0;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  font-size: 0;
+  line-height: 0;
+  border-radius: 50%;
+  background: var(--danger);
+  color: transparent;
+  box-shadow: none;
+}
+.sidebar-foot {
   margin-top: auto;
+}
+.sidebar-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  margin-top: 8px;
+  border-top: 1px solid var(--edge);
+  background: none;
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale, 1));
+}
+.sidebar-toggle:hover {
+  color: var(--text);
+}
+.sidebar.collapsed .sidebar-toggle {
+  justify-content: center;
+  padding: 12px 0;
+}
+@media (max-width: 1100px) {
+  /* 窄窗口本来就会自动收成图标栏，不再显示折叠按钮，避免出现「已展开但没有文字」的状态 */
+  .sidebar-toggle {
+    display: none;
+  }
 }
 .live-dot {
   display: inline-block;
@@ -194,30 +264,6 @@ button:active:not(:disabled) {
   background: var(--danger);
   box-shadow: none;
 }
-.sidebar-user {
-  border-top: 1px solid var(--edge);
-  padding: 17px 0 19px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  background: none;
-  width: 100%;
-  text-align: left;
-}
-.sidebar-user > span:nth-child(2) {
-  flex: 1;
-}
-.sidebar-user strong {
-  font-size: calc(12px * var(--font-scale, 1));
-  font-weight: 500;
-  display: block;
-}
-.sidebar-user small {
-  font-size: calc(9px * var(--font-scale, 1));
-  color: var(--muted);
-  display: block;
-  margin-top: 5px;
-}
 .avatar {
   display: inline-flex;
   align-items: center;
@@ -232,8 +278,8 @@ button:active:not(:disabled) {
   border: 1px solid var(--edge);
 }
 .avatar.small {
-  width: 29px;
-  height: 29px;
+  width: 28px;
+  height: 28px;
   font-size: calc(11px * var(--font-scale, 1));
 }
 .workspace {
@@ -251,22 +297,11 @@ button:active:not(:disabled) {
   padding: 0 29px;
   border-bottom: 1px solid var(--edge);
 }
-.breadcrumb {
-  font-size: calc(11px * var(--font-scale, 1));
-  display: flex;
-  gap: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.breadcrumb b {
-  font-weight: 400;
-  color: var(--text-secondary);
-}
 .search-trigger {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-left: auto;
+  margin-right: auto;
   width: 330px;
   height: 35px;
   border: 1px solid var(--edge);
@@ -288,7 +323,9 @@ button:active:not(:disabled) {
   padding: 2px 4px;
 }
 .icon-button {
-  padding: 7px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -604,7 +641,7 @@ h1 {
 .club-cover {
   height: 101px;
   position: relative;
-  background: radial-gradient(ellipse at 60% 30%, var(--accent), var(--surface));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -613,11 +650,8 @@ h1 {
 .club-cover img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-}
-.club-cover img[src*="WFL-logo"] {
+  padding: 18px;
   object-fit: contain;
-  padding: 12px;
 }
 .featured-star {
   position: absolute;
@@ -872,6 +906,27 @@ h1 {
   border-radius: 6px;
   padding: 5px 8px;
   font-size: calc(10px * var(--font-scale, 1));
+}
+.shortcut-keys {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+.shortcut-keys kbd,
+.search-hints kbd {
+  font-variant-numeric: tabular-nums;
+}
+.shortcut-keys kbd {
+  display: inline-block;
+  min-width: 24px;
+  padding: 3px 7px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: calc(10px * var(--font-scale, 1));
+  text-align: center;
 }
 .modal {
   background: linear-gradient(140deg, var(--surface-raised), var(--surface));
@@ -1295,10 +1350,6 @@ h1 {
     padding: 0 23px;
     gap: 9px;
   }
-  .breadcrumb {
-    font-size: calc(10px * var(--font-scale, 1));
-    gap: 8px;
-  }
   .club-grid {
     gap: 10px;
   }
@@ -1331,23 +1382,15 @@ h1 {
   .sidebar-label,
   .nav-item > span,
   .nav-item > .badge,
-  .term,
-  .sidebar-user > span:nth-child(2),
-  .sidebar-user > svg {
+  .term {
     display: none;
   }
   .nav-item {
     justify-content: center;
     padding: 15px 0;
   }
-  .sidebar-user {
-    justify-content: center;
-  }
   .nav-item.selected:before {
     left: -11px;
-  }
-  .breadcrumb {
-    display: none;
   }
   .search-trigger {
     margin-left: 0;
@@ -1468,10 +1511,6 @@ button:disabled {
   margin-bottom: 3px;
   font-size: calc(13px * var(--font-scale, 1));
   gap: 12px;
-}
-.sidebar-bottom {
-  margin-top: 12px;
-  flex-shrink: 0;
 }
 .muted {
   color: var(--muted);
@@ -1705,6 +1744,23 @@ button:disabled {
 .inline-error button {
   margin: 12px auto 0;
 }
+.section-error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--edge);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: 10px;
+  padding: 9px 13px;
+  margin-bottom: 14px;
+  font-size: calc(12px * var(--font-scale, 1));
+  color: var(--muted);
+}
+.section-error button {
+  margin-left: auto;
+  white-space: nowrap;
+}
 .home-shortcuts {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1771,7 +1827,7 @@ button:disabled {
 .club-emblem img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 .club-hero-copy {
   flex: 1;
@@ -1826,12 +1882,6 @@ button:disabled {
 .info-list dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-.club-video {
-  width: 100%;
-  max-height: 350px;
-  background: var(--bg);
-  border-radius: 8px;
 }
 .leader-grid {
   display: grid;
@@ -1890,6 +1940,24 @@ button:disabled {
   line-height: 1.6;
 }
 .native-row small {
+  font-size: calc(11px * var(--font-scale, 1));
+  color: var(--muted);
+}
+/* 能定位到内容的通知整行可点；标为已读仍只做自己的事 */
+.notification-row.is-link {
+  cursor: pointer;
+}
+.notification-row.is-link:hover,
+.notification-row.is-link:focus-visible {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.native-row > .notification-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+.notification-go {
   font-size: calc(11px * var(--font-scale, 1));
   color: var(--muted);
 }
@@ -2507,9 +2575,6 @@ button:disabled {
     padding: 11px;
     justify-content: center;
   }
-  .sidebar-bottom {
-    margin-top: 4px;
-  }
   .school-brand {
     margin-bottom: 22px;
   }
@@ -2537,12 +2602,6 @@ button:disabled {
   }
   .school-brand {
     margin-bottom: 15px;
-  }
-  .sidebar-bottom {
-    margin-top: 5px;
-  }
-  .sidebar-user {
-    padding: 13px 8px;
   }
   .nav-item {
     padding-top: 9px;

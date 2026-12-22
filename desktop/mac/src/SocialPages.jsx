@@ -12,8 +12,10 @@ import {
   DownloadSimple,
   FileText,
   X,
+  CaretDoubleLeft,
+  CaretDoubleRight,
 } from "@phosphor-icons/react";
-import { Action, Panel, Empty, Modal } from "./components";
+import { Action, Panel, Empty, Modal, SectionStatus } from "./components";
 import {
   Heading,
   Field,
@@ -27,6 +29,7 @@ import {
   dateText,
 } from "./ui";
 import { Gate } from "./ClubPages";
+import { notificationRoute } from "./notification-route.mjs";
 import AuthorIdentity from "./AuthorIdentity";
 import {
   ensureIdentity,
@@ -428,9 +431,14 @@ export function Messages() {
 }
 function MessagesInside() {
   const ui = useUI(),
-    [tab, setTab] = useState("chat"),
-    [peer, setPeer] = useState(null),
-    [finding, setFinding] = useState(false);
+    // 页签和当前会话由外壳保存：工具栏铃铛和通知点击都能直接打开对应内容
+    tab = ui.messagesTab || "chat",
+    setTab = ui.setMessagesTab,
+    peer = ui.messagesPeer,
+    setPeer = ui.setMessagesPeer,
+    [finding, setFinding] = useState(false),
+    // 窄窗时可以把会话列表收起来，把宽度让给聊天区
+    [listHidden, setListHidden] = useState(false);
   return (
     <>
       <Heading title="站内私信">
@@ -453,37 +461,60 @@ function MessagesInside() {
       {tab === "notifications" ? (
         <Notifications />
       ) : (
-        <div className="chat-layout">
+        <div className={"chat-layout" + (listHidden ? " list-collapsed" : "")}>
           <aside className="conversation-list">
             <div className="conversation-label">
               最近联系 <span>{ui.data.inbox.length}</span>
             </div>
-            {ui.data.inbox.length ? (
-              ui.data.inbox.map((item) => (
-                <button
-                  key={item.account.id}
-                  className={`conversation ${peer?.id === item.account.id ? "selected" : ""}`}
-                  onClick={() => setPeer(item.account)}
-                >
-                  <span className="avatar">{(item.account.name || "同").slice(0, 1)}</span>
-                  <div>
-                    <strong>{item.account.name}</strong>
-                    {item.preview && !/端到端|加密消息/.test(item.preview) && (
-                      <p>{item.preview}</p>
-                    )}
-                  </div>
-                  {item.unread > 0 && <span className="badge">{item.unread}</span>}
-                </button>
-              ))
-            ) : (
-              <Empty title="暂无私信" />
-            )}
+            <SectionStatus
+              source={ui.data.sources?.inbox}
+              hasData={ui.data.inbox.length > 0}
+              label="会话列表"
+              onRetry={() => ui.data.refreshSource("inbox")}
+            >
+              {ui.data.inbox.length ? (
+                ui.data.inbox.map((item) => (
+                  <button
+                    key={item.account.id}
+                    className={`conversation ${peer?.id === item.account.id ? "selected" : ""}`}
+                    onClick={() => setPeer(item.account)}
+                  >
+                    <span className="avatar">{(item.account.name || "同").slice(0, 1)}</span>
+                    <div>
+                      <strong>{item.account.name}</strong>
+                      {item.preview && !/端到端|加密消息/.test(item.preview) && (
+                        <p>{item.preview}</p>
+                      )}
+                    </div>
+                    {item.unread > 0 && <span className="badge">{item.unread}</span>}
+                  </button>
+                ))
+              ) : (
+                <Empty title="暂无私信" />
+              )}
+            </SectionStatus>
           </aside>
           {peer ? (
-            <Conversation key={ui.data.info.server + ":" + peer.id} peer={peer} />
+            <Conversation
+              key={ui.data.info.server + ":" + peer.id}
+              peer={peer}
+              listHidden={listHidden}
+              onToggleList={() => setListHidden((value) => !value)}
+            />
           ) : (
             <div className="chat-idle">
-              <Empty icon={ChatCircleDots} title="选择一个会话" />
+              <div className="chat-idle-inner">
+                <Empty icon={ChatCircleDots} title="选择一个会话" />
+                {listHidden && (
+                  <Action
+                    secondary
+                    onClick={() => setListHidden(false)}
+                    aria-label="展开会话列表"
+                  >
+                    显示会话列表
+                  </Action>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -540,7 +571,7 @@ function People({ onClose, onSelect }) {
     </Modal>
   );
 }
-function Conversation({ peer }) {
+function Conversation({ peer, listHidden = false, onToggleList }) {
   const ui = useUI(),
     r = useResource("conversation", { peer: peer.id });
   const [keys, setKeys] = useState(null),
@@ -580,6 +611,15 @@ function Conversation({ peer }) {
   return (
     <section className="chat-main">
       <div className="chat-heading">
+        <button
+          className="icon-button list-toggle"
+          aria-label={listHidden ? "展开会话列表" : "收起会话列表"}
+          title={listHidden ? "展开会话列表" : "收起会话列表"}
+          aria-expanded={!listHidden}
+          onClick={onToggleList}
+        >
+          {listHidden ? <CaretDoubleRight size={18} /> : <CaretDoubleLeft size={18} />}
+        </button>
         <span className="avatar">{(peer.name || "同").slice(0, 1)}</span>
         <div>
           <strong>{peer.name}</strong>
@@ -644,7 +684,7 @@ function Conversation({ peer }) {
         {r.data?.messagingAllowed === false && <Feedback error="当前会话暂不能发送消息" />}
         <Form
           label="发送消息"
-          disabled={!keys || r.data?.messagingAllowed === false || r.loading || !!r.error}
+          disabled={!keys || r.data?.messagingAllowed === false}
           onSubmit={async (f) => {
             const plainText = f.get("message").trim();
             if (!plainText) throw Error("先写一点想说的话");
@@ -799,6 +839,19 @@ function MessageContent({ message, keys, me, peer }) {
 }
 function Notifications() {
   const ui = useUI();
+  const markRead = async (n) => {
+    try {
+      await write("notificationRead", { body: { id: n.id, all: false } });
+      ui.data.refresh();
+    } catch (e) {
+      ui.toast(e.message);
+    }
+  };
+  // 能定位到内容的通知：先标已读，再跳到对应页面（私信会直接打开那个会话）
+  const open = (n) => {
+    if (n.unread) markRead(n);
+    ui.openNotification(n);
+  };
   return (
     <Panel
       title="校园通知"
@@ -814,45 +867,64 @@ function Notifications() {
       }}
     >
       {ui.data.notifications.length ? (
-        ui.data.notifications.map((n) => (
-          <div className="native-row notification-row" key={n.id}>
-            <span className={`notice-dot ${n.unread ? "" : "read"}`} />
-            <div>
-              <strong>
-                {{
-                  message: "收到新私信",
-                  mention: "有人提到了你",
-                  reply: "你的动态有了新回复",
-                  join_request: "收到新的入社申请",
-                  join_approved: "入社申请已通过",
-                  join_declined: "入社申请未通过",
-                }[n.type] ||
-                  n.title ||
-                  "校园通知"}
-              </strong>
-              <p>
-                {n.actor?.name || ""}
-                {n.clubName ? " · " + n.clubName : ""}
-              </p>
-              <small>{dateText(n.createdAt)}</small>
+        ui.data.notifications.map((n) => {
+          const linked = Boolean(notificationRoute(n));
+          return (
+            <div
+              className={"native-row notification-row" + (linked ? " is-link" : "")}
+              key={n.id}
+              role={linked ? "button" : undefined}
+              tabIndex={linked ? 0 : undefined}
+              title={linked ? "查看对应内容" : undefined}
+              onClick={linked ? () => open(n) : undefined}
+              onKeyDown={
+                linked
+                  ? (event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        open(n);
+                      }
+                    }
+                  : undefined
+              }
+            >
+              <span className={`notice-dot ${n.unread ? "" : "read"}`} />
+              <div>
+                <strong>
+                  {{
+                    message: "收到新私信",
+                    mention: "有人提到了你",
+                    reply: "你的动态有了新回复",
+                    join_request: "收到新的入社申请",
+                    join_approved: "入社申请已通过",
+                    join_declined: "入社申请未通过",
+                  }[n.type] ||
+                    n.title ||
+                    "校园通知"}
+                </strong>
+                <p>
+                  {n.actor?.name || ""}
+                  {n.clubName ? " · " + n.clubName : ""}
+                </p>
+                <small>{dateText(n.createdAt)}</small>
+              </div>
+              <div className="notification-actions">
+                {linked && <span className="notification-go">查看</span>}
+                {n.unread && (
+                  <Action
+                    secondary
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      markRead(n);
+                    }}
+                  >
+                    标为已读
+                  </Action>
+                )}
+              </div>
             </div>
-            {n.unread && (
-              <Action
-                secondary
-                onClick={async () => {
-                  try {
-                    await write("notificationRead", { body: { id: n.id, all: false } });
-                    ui.data.refresh();
-                  } catch (e) {
-                    ui.toast(e.message);
-                  }
-                }}
-              >
-                标为已读
-              </Action>
-            )}
-          </div>
-        ))
+          );
+        })
       ) : (
         <Empty icon={Bell} title="暂时没有新通知" detail="入社进度和校园消息会显示在这里。" />
       )}

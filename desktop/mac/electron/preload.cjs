@@ -13,6 +13,14 @@ contextBridge.exposeInMainWorld(
     resetAppearance: () => ipcRenderer.invoke("club:appearance-reset"),
     pickBackground: () => ipcRenderer.invoke("club:background-pick"),
     windowAction: (command) => ipcRenderer.invoke("club:window", command),
+    openCampusPage: (route) => ipcRenderer.invoke("club:open-campus-page", route),
+    openVideo: (input) => ipcRenderer.invoke("club:video-open", input),
+    videoState: () => ipcRenderer.invoke("club:video-state-get"),
+    onVideoState: (callback) => {
+      const handler = (_, state) => callback(state);
+      ipcRenderer.on("club:video-state", handler);
+      return () => ipcRenderer.removeListener("club:video-state", handler);
+    },
     onSearchRequested: (callback) => {
       const handler = () => callback();
       ipcRenderer.on("club:search-requested", handler);

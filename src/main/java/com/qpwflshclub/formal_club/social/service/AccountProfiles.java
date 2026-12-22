@@ -90,6 +90,25 @@ public class AccountProfiles {
         return n;
     }
 
+    public synchronized Optional<String> accountForStudentNumber(String input) {
+        String number = java.text.Normalizer.normalize(
+            Objects.toString(input, "").strip(),
+            java.text.Normalizer.Form.NFKC
+        ).toUpperCase(Locale.ROOT);
+        if (!number.matches("[A-Z0-9-]{1,32}")) {
+            throw SchoolAccounts.error(400, "请输入有效学号");
+        }
+        return profiles.entrySet().stream()
+            .filter(entry -> number.equals(entry.getValue().studentNumber()))
+            .map(Map.Entry::getKey)
+            .findFirst();
+    }
+
+    public synchronized String studentNumberForAccount(String account) {
+        var profile = profiles.get(account);
+        return profile == null ? "" : Objects.toString(profile.studentNumber(), "");
+    }
+
     public synchronized void requireEmailAvailable(String email) {
         if (profiles.containsKey(SchoolAccounts.key(email))) throw SchoolAccounts.error(
             409,

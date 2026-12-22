@@ -2,6 +2,7 @@ import HoldButton from "./HoldButton";
 import CallChip from "./CallChip";
 import { ChatComposer, ChatMessageFiles, chatPreview } from "./ChatAttachments";
 import { appendChatFiles, prepareChatFiles, parseChatFiles } from "./chat-attachments.mjs";
+import { readCursor, applyReadCursor } from "./conversation-unread.mjs";
 import MentionComposer from "./Mentions";
 import { pageWindow } from "./page-window.mjs";
 import Post from "./SocialPost";
@@ -39,7 +40,14 @@ function muteNotice(until) {
 const base = "/api/campus-social",
   mode = document.getElementById("campus-social").dataset.mode || "wall";
 async function api(path = "", options = {}) {
-  const r = await fetch(base + path, options);
+  let r;
+  try {
+    r = await fetch(base + path, options);
+  } catch (e) {
+    // 断网 / 连接中断：给出明确可读的失败原因，别把浏览器原文直接抛给用户
+    if (e?.name === "AbortError") throw e;
+    throw Error(tr("网络异常，请检查连接后重试"));
+  }
   if (r.status === 401) {
     location.assign(
       "/page/user/login?next=" +
@@ -673,9 +681,9 @@ function Conversation({ peer, profile, write, onBack, onChange }) {
   function addChatFiles(files) {
     try {
       setChatFiles(appendChatFiles(chatFiles, files));
-      setError("");
+      setSendError("");
     } catch (e) {
-      setError(
+      setSendError(
         e.message === "file-size"
           ? tx("单个附件不能超过 20 MB", "Each attachment must be 20 MB or smaller")
           : tx("最多 4 个附件，合计不能超过 40 MB", "Up to 4 attachments, 40 MB total"),
@@ -752,7 +760,14 @@ function Conversation({ peer, profile, write, onBack, onChange }) {
   }, [peer.id, cryptoAttempt]);
   const [data, setData] = useState(null),
     [text, setText] = useState(""),
-    [error, setError] = useState(""),
+    // 三类提示必须分开：会话同步失败、普通操作失败、发送失败。
+    // 以前共用一个 error，后台轮询成功就会把「发送失败」冲掉，看起来像发出去了一样。
+    [loadError, setLoadError] = useState(""),
+    [actionError, setActionError] = useState(""),
+    [sendError, setSendError] = useState(""),
+    [sendState, setSendState] = useState(""),
+    [pendingDraft, setPendingDraft] = useState(null),
+    [syncNotice, setSyncNotice] = useState(""),
     [busy, setBusy] = useState(false),
     [olderLoading, setOlderLoading] = useState(false),
     [notice, setNotice] = useState("");
@@ -790,29 +805,60 @@ function Conversation({ peer, profile, write, onBack, onChange }) {
         ),
         older: old?.messages?.length > 100 ? old.older : d.older,
       }));
-      setError("");
+      setLoadError("");
+      // 只有真的看得见这个会话才算已读；自己发出的消息不计入未读
+      const cursor = readCursor(d.messages, profile.account.id);
       if (
         !document.hidden &&
+        cursor &&
         d.messages.some((m) => m.recipient === profile.account.id && !m.read)
       ) {
-        await write("/conversations/" + peer.id + "/read", "POST");
-        window.dispatchEvent(new Event("campus-notifications-changed"));
+        try {
+          // 带上游标：打开会话之后才到的新消息不会被一起清掉
+          await write("/conversations/" + peer.id + "/read", "POST", { upTo: cursor });
+          if (!alive.current) return;
+          // 立刻标成本地已读并刷新左侧未读角标，不用等下一轮轮询
+          setData((old) =>
+            old
+              ? {
+                  ...old,
+                  messages: applyReadCursor(old.messages, profile.account.id, cursor),
+                }
+              : old,
+          );
+          setSyncNotice("");
+          window.dispatchEvent(new Event("campus-notifications-changed"));
+          onChange();
+        } catch {
+          // 已读同步失败不当作发送失败：下一轮轮询会自动重试
+          if (alive.current) setSyncNotice(tr("已读状态暂未同步，稍后自动重试。"));
+        }
       }
     } catch (e) {
-      if (alive.current) setError(tr(e.message));
+      if (alive.current) setLoadError(tr(e.message));
     }
-  }, [peer.id]);
+  }, [peer.id, profile.account.id, onChange]);
   useEffect(() => {
     alive.current = true;
     load();
-    const timer = setInterval(() => {
+    const tick = () => {
       if (!document.hidden) load();
-    }, 5000);
+    };
+    const timer = setInterval(tick, 5000);
+    // 从别的标签页切回来时立刻同步一次，打开会话就该把未读清掉
+    document.addEventListener("visibilitychange", tick);
     return () => {
       alive.current = false;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
     };
   }, [load]);
+  // 「已发送」只提示一小会儿，避免和未读角标一样长期挂着
+  useEffect(() => {
+    if (sendState !== "sent") return;
+    const timer = setTimeout(() => setSendState(""), 2500);
+    return () => clearTimeout(timer);
+  }, [sendState]);
   useEffect(() => {
     const id = data?.messages.at(-1)?.id || "";
     if (id !== last.current) {
@@ -827,13 +873,13 @@ function Conversation({ peer, profile, write, onBack, onChange }) {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
-    setError("");
+    setActionError("");
     try {
       await fn();
       await load();
       onChange();
     } catch (e) {
-      setError(tr(e.message));
+      setActionError(tr(e.message));
     } finally {
       lock.current = false;
       setBusy(false);
@@ -863,25 +909,32 @@ function Conversation({ peer, profile, write, onBack, onChange }) {
         }
         await load();
       } catch (e) {
-        if (alive.current) setError(tr("历史消息暂未完成加密：") + e.message);
+        if (alive.current) setLoadError(tr("历史消息暂未完成加密：") + e.message);
       } finally {
         migrating.current = false;
       }
     })();
   }, [data, cryptoState]);
-  const send = (e) => {
-    e.preventDefault();
-    if (
-      lock.current ||
-      (!text.trim() && !chatFiles.length) ||
-      !cryptoState ||
-      data?.messagingAllowed === false
-    )
+  /**
+   * 发送结果只有三种：发送中 / 发送成功 / 发送失败。
+   * 失败时保留草稿并给出可重试的提示；成功也只清掉草稿，不碰未读数
+   * （自己的消息本来就不算自己的未读，这两件事不能混在一个提示里）。
+   */
+  async function deliver(draft, attachments) {
+    if (lock.current) return;
+    if (!cryptoState) {
+      setSendError(tr("请先开启加密私信"));
       return;
-    const draft = text,
-      attachments = [...chatFiles];
-    action(async () => {
-      if (!cryptoState) throw Error(tr("请先开启加密私信"));
+    }
+    if (data?.messagingAllowed === false) {
+      setSendError(tr("当前无法向此账号发送私信。"));
+      return;
+    }
+    lock.current = true;
+    setBusy(true);
+    setSendError("");
+    setSendState("sending");
+    try {
       if (attachments.length) {
         const prepared = await prepareChatFiles(
             cryptoState.own,
@@ -917,8 +970,31 @@ function Conversation({ peer, profile, write, onBack, onChange }) {
         });
       }
       setText((current) => (current === draft ? "" : current));
+      setPendingDraft(null);
       composerInput.current?.focus();
-    });
+      setSendState("sent");
+      await load();
+      onChange();
+    } catch (e) {
+      setSendState("failed");
+      setSendError(tr(e.message));
+      // 草稿原样留着，点「重发」不用重新输入
+      setPendingDraft({ text: draft, files: attachments });
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  const send = (e) => {
+    e.preventDefault();
+    if (
+      lock.current ||
+      (!text.trim() && !chatFiles.length) ||
+      !cryptoState ||
+      data?.messagingAllowed === false
+    )
+      return;
+    deliver(text, [...chatFiles]);
   };
   const older = async () => {
     if (olderLoading || !data?.older) return;
@@ -932,7 +1008,7 @@ function Conversation({ peer, profile, write, onBack, onChange }) {
           messages: [...d.messages, ...old.messages],
         }));
     } catch (e) {
-      setError(tr(e.message));
+      setLoadError(tr(e.message));
     } finally {
       setOlderLoading(false);
     }
@@ -1184,7 +1260,7 @@ function Conversation({ peer, profile, write, onBack, onChange }) {
                         await load();
                         window.dispatchEvent(new Event("campus-notifications-changed"));
                       } catch (e) {
-                        setError(tr(e.message));
+                        setActionError(tr(e.message));
                         return false;
                       } finally {
                         lock.current = false;
@@ -1205,7 +1281,46 @@ function Conversation({ peer, profile, write, onBack, onChange }) {
           {notice} <a href="/page/club/workspace">{tr("进入管理 ↗")}</a>
         </p>
       )}
-      <ErrorMessage>{error}</ErrorMessage>
+      {loadError && (
+        <p className="social-error" role="alert">
+          {tr("会话同步失败：")}
+          {loadError}
+        </p>
+      )}
+      <ErrorMessage>{actionError}</ErrorMessage>
+      {syncNotice && (
+        <p className="chat-info" role="status">
+          {syncNotice}
+        </p>
+      )}
+      {sendError && (
+        <>
+          <p className="social-error" role="alert">
+            {tr("发送失败：")}
+            {sendError}
+          </p>
+          {pendingDraft && (
+            <button
+              type="button"
+              className="social-primary"
+              disabled={busy}
+              onClick={() => deliver(pendingDraft.text, pendingDraft.files)}
+            >
+              {tr("重发上一条")}
+            </button>
+          )}
+        </>
+      )}
+      {sendState === "sending" && (
+        <p className="chat-info" role="status">
+          {tr("正在发送…")}
+        </p>
+      )}
+      {sendState === "sent" && !sendError && (
+        <p className="social-success" role="status">
+          {tr("已发送，等待对方查看。")}
+        </p>
+      )}
       <ChatComposer
         files={chatFiles}
         onFiles={addChatFiles}
@@ -1314,11 +1429,15 @@ function Messages({ profile, write }) {
       api("/conversations/" + id)
         .then((d) => setPeer(d.account))
         .catch((e) => setError(tr(e.message)));
-    const timer = setInterval(() => {
+    const tick = () => {
       if (!document.hidden) load();
-    }, 5000);
+    };
+    const timer = setInterval(tick, 5000);
+    // 切回页面时立刻刷新一次，新收到的私信不用等下一个 5 秒才出现未读
+    document.addEventListener("visibilitychange", tick);
     return () => {
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", tick);
       searchRef.current?.abort();
     };
   }, [load]);

@@ -8,10 +8,12 @@ import {
   GearSix,
   ArrowUpRight,
   CaretRight,
+  CaretDoubleLeft,
+  CaretDoubleRight,
+  DotsThree,
   Users,
   MagnifyingGlass,
   Bell,
-  ArrowClockwise,
   X,
   SignIn,
   Plus,
@@ -31,9 +33,9 @@ import {
   UserGear,
   ChatTeardropText,
 } from "@phosphor-icons/react";
-import { categories, imageURL, eventStatus } from "./data";
+import { categories, eventStatus } from "./data";
 import { useUI } from "./ui";
-import BrandLogo from "./BrandLogo";
+import ClubLogo from "./ClubLogo";
 
 export const icons = {
   home: House,
@@ -63,10 +65,6 @@ export const labels = {
   calendar: "活动日程",
   messages: "站内私信",
   wall: "校园墙",
-  creativity: "创造类社团",
-  activity: "活动类社团",
-  service: "服务类社团",
-  study: "学术类社团",
   booking: "羽毛球场预约",
   accounts: "账号管理",
   addClub: "添加社团",
@@ -74,6 +72,7 @@ export const labels = {
   suggestions: "建议管理",
   settings: "设置",
 };
+// 社团分类不再占侧栏入口，只在「发现社团」页作为筛选，见 data.js 的 categories。
 export function Action({
   children,
   onClick,
@@ -93,13 +92,58 @@ export function Action({
     </button>
   );
 }
-export function Sidebar({ page, navigate, data }) {
-  const ui = useUI();
+const PRIMARY_NAV = ["home", "discover", "mine", "calendar", "messages", "wall"];
+// 低频入口只在展开态出现：折叠成图标后一列图标认不出来，也会把侧栏挤满
+const SERVICE_NAV = ["workspace", "booking", "settings"];
+const ADMIN_NAV = ["accounts", "moderation", "suggestions", "addClub"];
+
+export function Sidebar({ page, navigate, data, collapsed = false, onToggle }) {
+  const role = data.user?.role;
+  const visible = (key) => {
+    if (key === "workspace")
+      return ["president", "vice_president", "teacher", "admin"].includes(role);
+    if (["accounts", "moderation", "suggestions"].includes(key))
+      return ["teacher", "admin"].includes(role);
+    if (key === "addClub") return role === "admin";
+    return true;
+  };
+  const item = (key) => {
+    const label = labels[key],
+      Icon = icons[key],
+      count = data.counts?.[key] || 0;
+    return (
+      <button
+        key={key}
+        className={`nav-item ${page === key ? "selected" : ""}`}
+        onClick={() => navigate(key)}
+        aria-current={page === key ? "page" : undefined}
+        aria-label={label}
+        title={label}
+      >
+        <Icon size={18} weight="regular" />
+        <span>{label}</span>
+        {count > 0 && (
+          <b className="badge" aria-label={`${count} 项待处理`}>
+            {count > 99 ? "99+" : count}
+          </b>
+        )}
+      </button>
+    );
+  };
+  const primary = PRIMARY_NAV.filter(visible),
+    services = SERVICE_NAV.filter(visible),
+    admin = ADMIN_NAV.filter(visible);
   return (
-    <aside className="sidebar">
+    <aside className={"sidebar" + (collapsed ? " collapsed" : "")}>
       <div className="school-brand">
         <span className="school-brand-marks">
-          <BrandLogo className="sidebar-app-logo" />
+          <img
+            className="sidebar-school-crest"
+            src="../assets/crest.svg"
+            alt="学校校徽"
+            width="34"
+            height="40"
+          />
         </span>
         <div>
           <strong>青浦世外</strong>
@@ -107,93 +151,65 @@ export function Sidebar({ page, navigate, data }) {
         </div>
       </div>
       <nav aria-label="主导航">
-        {Object.entries(labels).map(([key, label]) => {
-          if (
-            key === "workspace" &&
-            !["president", "vice_president", "teacher", "admin"].includes(data.user?.role)
-          )
-            return null;
-          if (
-            ["accounts", "moderation", "suggestions"].includes(key) &&
-            !["teacher", "admin"].includes(data.user?.role)
-          )
-            return null;
-          if (key === "addClub" && data.user?.role !== "admin") return null;
-          const Icon = icons[key];
-          const count = data.counts?.[key] || 0;
-          const group = {
-            home: "校园",
-            creativity: "社团分类",
-            booking: "校园服务",
-            accounts: "管理",
-          }[key];
-          return (
-            <React.Fragment key={key}>
-              {group && <div className="sidebar-label">{group}</div>}
-              <button
-                className={`nav-item ${page === key ? "selected" : ""}`}
-                onClick={() => navigate(key)}
-                aria-current={page === key ? "page" : undefined}
-                title={label}
-              >
-                <Icon size={18} weight="regular" />
-                <span>{label}</span>
-                {count > 0 && (
-                  <b className="badge" aria-label={`${count} 项待处理`}>
-                    {count > 99 ? "99+" : count}
-                  </b>
-                )}
-              </button>
-            </React.Fragment>
-          );
-        })}
+        {collapsed ? (
+          <>
+            {primary.map(item)}
+            <button
+              className="nav-item sidebar-more"
+              onClick={onToggle}
+              aria-label="展开侧栏查看全部工具"
+              title="展开侧栏查看全部工具"
+            >
+              <DotsThree size={18} weight="bold" />
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="sidebar-label">校园</div>
+            {primary.map(item)}
+            {services.length > 0 && <div className="sidebar-label">服务与工具</div>}
+            {services.map(item)}
+            {admin.length > 0 && <div className="sidebar-label">管理</div>}
+            {admin.map(item)}
+          </>
+        )}
       </nav>
-      <div className="sidebar-bottom">
+      <div className="sidebar-foot">
         <button
-          className="sidebar-user"
-          onClick={() => (data.user ? navigate("settings") : ui.login())}
+          className="sidebar-toggle"
+          onClick={onToggle}
+          aria-label={collapsed ? "展开侧栏" : "折叠侧栏"}
+          title={collapsed ? "展开侧栏" : "折叠侧栏"}
+          aria-expanded={!collapsed}
         >
-          <span className="avatar">{(data.user?.name || "访").slice(0, 1)}</span>
-          <span>
-            <strong>{data.user?.name || "访客浏览"}</strong>
-            <small>{data.user ? "个人资料与设置" : "使用校园账号登录"}</small>
-          </span>
-          <CaretRight size={14} />
+          {collapsed ? <CaretDoubleRight size={16} /> : <CaretDoubleLeft size={16} />}
+          <span>{collapsed ? "展开侧栏" : "折叠侧栏"}</span>
         </button>
       </div>
     </aside>
   );
 }
-export function WorkspaceHeader({ page, data, onSearch, navigate }) {
+export function WorkspaceHeader({ data, onSearch, navigate }) {
   const ui = useUI();
   return (
     <header className="workspace-header">
-      <div className="breadcrumb">
-        青浦世外<span>/</span>
-        <b>{page === "club" ? "社团详情" : labels[page] || "首页"}</b>
-      </div>
-      <button className="search-trigger" onClick={onSearch}>
+      <button
+        className="search-trigger"
+        onClick={onSearch}
+        data-search-trigger
+        aria-keyshortcuts="Control+K Meta+K"
+        title={`搜索社团、日程或公告（${data.info.platform === "win32" ? "Ctrl K" : "⌘ K"}）`}
+      >
         <MagnifyingGlass size={18} />
         <span>搜索社团、日程或公告</span>
         <kbd>{data.info.platform === "win32" ? "Ctrl K" : "⌘ K"}</kbd>
       </button>
       <button
-        className="icon-button"
-        aria-label="刷新数据"
-        title="刷新数据"
-        disabled={data.loading}
-        onClick={data.refresh}
-      >
-        <ArrowClockwise size={20} className={data.loading ? "spin" : ""} />
-      </button>
-      <button
         className="icon-button notification-trigger"
         aria-label="查看通知"
-        onClick={() => {
-          navigate("messages");
-        }}
+        onClick={() => ui.openNotifications()}
       >
-        <Bell size={21} />
+        <Bell size={18} />
         {data.unread > 0 && <i />}
       </button>
       <button
@@ -243,23 +259,41 @@ export function Empty({ title, detail, icon: Icon = Buildings, action, onAction 
     </div>
   );
 }
+/**
+ * 区块级状态：加载中 / 加载失败 / 空状态各块自己管。
+ * 失败时不清空已加载的内容，只在这一块上方挂一条提示和一个只重试本区块的按钮。
+ */
+export function SectionStatus({ source, hasData = true, label = "内容", onRetry, children }) {
+  const error = source?.error;
+  return (
+    <>
+      {error && (
+        <div className="section-error" role="alert">
+          <span>
+            {hasData ? `${label}更新失败，已保留上次的内容` : `${label}加载失败`}
+          </span>
+          {onRetry && (
+            <button className="text-button accent" onClick={onRetry}>
+              重试
+            </button>
+          )}
+        </div>
+      )}
+      {source?.loading && !hasData && !error && (
+        <div className="loading-state">
+          <span className="live-dot" />
+          正在同步{label}…
+        </div>
+      )}
+      {children}
+    </>
+  );
+}
 export function ClubCard({ club, base, onOpen }) {
-  const [failed, setFailed] = useState(false);
-  const source = imageURL(club.clubItem, base);
   return (
     <button className="club-card" onClick={() => onOpen(club)}>
       <div className="club-cover">
-        {source && !failed ? (
-          <img
-            src={source}
-            alt={club.clubName || club.name}
-            loading="lazy"
-            decoding="async"
-            onError={() => setFailed(true)}
-          />
-        ) : (
-          <span>{(club.clubName || club.name || "社").slice(0, 1)}</span>
-        )}
+        <ClubLogo club={club} base={base} />
       </div>
       <div className="club-card-body">
         <span className="club-category">
@@ -350,14 +384,39 @@ export function Timeline({ events, limit = 3, onOpen, user }) {
     </div>
   );
 }
-export function Modal({ title, children, onClose, wide = false, className = "", initialFocusRef }) {
+export function Modal({
+  title,
+  children,
+  onClose,
+  wide = false,
+  className = "",
+  initialFocusRef,
+  returnFocus,
+}) {
   const ref = useRef();
+  const opener = useRef(null);
+  const returnTo = useRef(returnFocus);
+  returnTo.current = returnFocus;
   const titleId = useId();
   useLayoutEffect(() => {
     const node = ref.current;
+    // 记住是谁打开的弹窗，关闭后把焦点还回去（键盘用户不会掉到页面顶部）
+    opener.current = document.activeElement;
     node.showModal();
-    initialFocusRef?.current?.focus();
-    return () => node.close();
+    const first = node.querySelector(
+      "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex='0']",
+    );
+    (initialFocusRef?.current || first)?.focus();
+    return () => {
+      node.close();
+      const back = (typeof returnTo.current === "function" ? returnTo.current() : null) || opener.current;
+      if (!back || !back.isConnected || typeof back.focus !== "function") return;
+      // 如果紧接着又打开了别的弹窗，焦点交给新弹窗，不要抢回来
+      requestAnimationFrame(() => {
+        if (document.querySelector("dialog[open]")) return;
+        back.focus();
+      });
+    };
   }, [initialFocusRef]);
   return (
     <dialog

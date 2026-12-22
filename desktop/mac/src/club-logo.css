@@ -1,0 +1,64 @@
+.club-cover .club-logo-image {
+  mix-blend-mode: normal;
+}
+
+.club-logo-fallback {
+  --logo-color: light-dark(#6e5385, #c2a4dd);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  color: var(--logo-color);
+}
+
+.club-logo-fallback[data-logo-theme="study"],
+.club-logo-fallback[data-logo-theme="programming"],
+.club-logo-fallback[data-logo-theme="engineering"] {
+  --logo-color: light-dark(#306c86, #85c7e3);
+}
+.club-logo-fallback[data-logo-theme="music"],
+.club-logo-fallback[data-logo-theme="creativity"] {
+  --logo-color: light-dark(#815283, #dfaddb);
+}
+.club-logo-fallback[data-logo-theme="activity"] {
+  --logo-color: light-dark(#267360, #84ceb0);
+}
+.club-logo-fallback[data-logo-theme="service"] {
+  --logo-color: light-dark(#855a3f, #e0bb94);
+}
+
+.club-logo-mark {
+  display: grid;
+  place-items: center;
+  width: clamp(48px, 7vw, 72px);
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--logo-color) 55%, transparent);
+  border-radius: 50%;
+}
+.club-logo-mark svg {
+  width: 55%;
+  height: 55%;
+}
+.club-logo-fallback > span {
+  max-width: 90%;
+  color: var(--logo-color);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.club-emblem .club-logo-mark {
+  width: clamp(84px, 11vw, 120px);
+}
+.club-emblem .club-logo-fallback > span {
+  font-size: 14px;
+}
+.club-emblem .pixel-card > .club-logo-fallback {
+  position: relative;
+  z-index: 1;
+}

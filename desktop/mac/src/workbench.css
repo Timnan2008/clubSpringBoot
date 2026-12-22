@@ -43,8 +43,9 @@
   gap: 10px;
 }
 .school-brand img {
-  width: 31px;
-  height: 38px;
+  width: 34px;
+  height: 40px;
+  object-fit: contain;
 }
 .school-brand strong {
   font-size: 17px;
@@ -88,9 +89,7 @@
   background: var(--surface);
 }
 .nav-item > span,
-.school-brand > div,
-.sidebar-user > span:nth-child(2),
-.sidebar-user > svg {
+.school-brand > div {
   display: block;
 }
 .nav-item .badge {
@@ -101,18 +100,6 @@
   font-size: 10px;
   background: var(--site-button);
   color: var(--site-button-text);
-}
-.sidebar-bottom {
-  margin-top: auto;
-}
-.sidebar-user {
-  justify-content: flex-start;
-  padding: 16px 10px;
-  gap: 10px;
-}
-.sidebar-user small {
-  font-size: 10px;
-  margin-top: 4px;
 }
 .avatar {
   width: 34px;
@@ -133,16 +120,11 @@
   background: color-mix(in srgb, var(--panel) 94%, transparent);
   box-shadow: 0 2px 10px #24143704;
 }
-.breadcrumb {
-  display: flex;
-  font-size: 11px;
-  gap: 10px;
-  white-space: nowrap;
-}
 .search-trigger {
   height: 35px;
   width: 300px;
-  margin-left: auto;
+  margin-left: 0;
+  margin-right: auto;
   border-radius: 999px;
   background: var(--surface);
   font-size: 11px;
@@ -374,10 +356,46 @@ textarea {
 .catalog-filters button:hover {
   border-color: var(--edge);
 }
-.catalog-filters > span {
-  margin-left: auto;
-  color: var(--muted);
+/* 当前页的筛选工具：和全局搜索分开放，标题写清楚是筛选 */
+.catalog-tools {
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 14px 18px;
+  margin-bottom: 26px;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+}
+.catalog-tools-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.catalog-tools-head h2 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+.catalog-tools-head .result-count {
+  margin: 0 0 0 auto;
   font-size: 11px;
+}
+.catalog-tools .catalog-search {
+  height: 38px;
+  max-width: 340px;
+  margin-top: 12px;
+  border-radius: 10px;
+  padding: 0 12px;
+  gap: 10px;
+}
+.catalog-tools .catalog-search input {
+  font-size: 12px;
+}
+.catalog-tools .catalog-filters {
+  padding: 12px 0 0;
+  gap: 6px;
+}
+.catalog-tools .catalog-filters button {
+  padding: 7px 12px;
+  font-size: 12px;
 }
 .catalog-grid,
 .home-club-grid {
@@ -420,14 +438,14 @@ textarea {
   align-items: center;
   justify-content: center;
   border-radius: 0;
-  background: var(--surface-raised);
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface));
   color: var(--accent-ink);
 }
 .club-cover img,
 .club-cover img[src*="WFL-logo"] {
   width: 100%;
   height: 100%;
-  padding: 20px;
+  padding: 18px;
   object-fit: contain;
   mix-blend-mode: multiply;
 }
@@ -480,17 +498,21 @@ textarea {
   overflow: hidden;
 }
 /* Website homepage content. No empty dashboard statistics. */
+/* 首页只留一条短标题，第一屏让给评选、活动和常用入口。 */
 .site-home-hero {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border-radius: 18px;
-  min-height: 310px;
-  padding: 50px 44px;
+  border-radius: 14px;
+  min-height: 0;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
   background: color-mix(in srgb, var(--panel) 78%, var(--surface));
   color: var(--text);
   border: 1px solid var(--edge);
-  margin: 0 0 35px;
+  margin: 0 0 18px;
 }
 .site-home-backdrop {
   position: absolute;
@@ -513,24 +535,23 @@ textarea {
 .site-home-backdrop[data-renderer="webgl"] {
   background: none;
 }
-.site-home-hero > small {
-  font-size: 11px;
-  letter-spacing: 2.5px;
-  color: var(--text-secondary);
-}
-.site-home-hero h1 {
+.site-home-title h1 {
   color: var(--text);
-  font-size: clamp(30px, 3.5vw, 46px);
-  font-weight: 600;
-  margin: 23px 0 16px;
-  letter-spacing: -1px;
+  font-size: 24px;
+  font-weight: 500;
+  margin: 0 0 4px;
+  letter-spacing: 0;
 }
-.site-home-hero p {
-  font-size: 13px;
-  color: color-mix(in srgb, var(--text-secondary) 75%, var(--text));
-  line-height: 1.9;
-  margin-bottom: 26px;
-  max-width: 650px;
+.site-home-title p {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--text-secondary) 80%, var(--text));
+  line-height: 1.6;
+  margin: 0;
+}
+.site-home-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
 }
 .site-home-hero .button {
   background: var(--site-button);
@@ -539,6 +560,41 @@ textarea {
 }
 .site-home-hero .button:hover {
   background: color-mix(in srgb, var(--site-button) 80%, var(--accent));
+}
+/* 第一屏：评选入口 + 常用入口 */
+.home-focus {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 26px;
+}
+.home-award {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+}
+.home-award h2 {
+  font-size: 15px;
+  font-weight: 500;
+}
+.home-award p {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+.home-award .button {
+  margin-top: 4px;
+}
+.home-focus .home-shortcuts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 0;
+  align-content: start;
 }
 .site-home-notices {
   margin-bottom: 38px;
@@ -571,8 +627,7 @@ textarea {
   margin-bottom: 35px;
 }
 .site-home-events {
-  border-top: 1px solid var(--edge);
-  padding-top: 28px;
+  margin-bottom: 30px;
 }
 .site-home-events .timeline {
   max-width: 720px;
@@ -592,7 +647,7 @@ textarea {
   border: 1px solid transparent;
   border-radius: 20px;
   background:
-    linear-gradient(113deg, var(--panel) 34%, color-mix(in srgb, var(--club-tone) 16%, var(--panel))) padding-box,
+    linear-gradient(var(--panel), var(--panel)) padding-box,
     linear-gradient(122deg, var(--edge) 28%, var(--club-tone), var(--club-gold) 78%, var(--club-second)) border-box;
   box-shadow: 0 16px 40px var(--shadow-color);
   position: relative;
@@ -606,7 +661,6 @@ textarea {
   height: 100%;
   border: 0;
   border-radius: inherit;
-  mask-image: linear-gradient(90deg, transparent 12%, #000 85%);
 }
 .club-hero:has(.club-cloud-field)::before {
   display: none;
@@ -618,58 +672,7 @@ textarea {
   z-index: -1;
   border-radius: 0 19px 19px 0;
   pointer-events: none;
-  background:
-    var(--club-pattern),
-    radial-gradient(ellipse at 84% 92%, color-mix(in srgb, var(--club-second) 27%, transparent), transparent 61%),
-    radial-gradient(ellipse at 93% 4%, color-mix(in srgb, var(--club-gold) 27%, transparent), transparent 60%);
-  mask-image: linear-gradient(90deg, transparent, #000 60%);
-}
-.club-hero::after {
-  content: "";
-  position: absolute;
-  inset: 12px 12px auto auto;
-  width: min(152px, 30%);
-  aspect-ratio: 1;
-  z-index: -1;
-  border: 1px solid var(--club-mark);
-  border-radius: 50%;
-  outline: 1px solid var(--club-line);
-  outline-offset: -8px;
-  mask-image: linear-gradient(226deg, #000 22%, transparent 76%);
-  pointer-events: none;
-  opacity: 0.72;
-}
-.club-hero:has(.club-emblem:is(:hover, :focus-within))::after {
-  opacity: 1;
-}
-.club-hero[data-club-theme="study"]::after,
-.club-hero[data-club-theme="programming"]::after {
-  border-radius: 6px;
-}
-.club-hero[data-club-theme="creativity"]::after {
-  border: 0;
-  border-radius: 0;
-  outline: 0;
-  background: repeating-linear-gradient(
-    132deg,
-    transparent 0 7px,
-    var(--club-mark) 7px 8px,
-    transparent 8px 14px
-  );
-}
-.club-hero[data-club-theme="activity"]::after {
-  width: min(224px, 42%);
-  aspect-ratio: 1.65;
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 16px var(--club-line);
-}
-.club-hero[data-club-theme="engineering"]::after {
-  border-style: dashed;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .app:not(.reduced) .club-hero::after {
-    transition: opacity 160ms ease-out;
-  }
+  background: var(--club-pattern);
 }
 .club-hero[data-club-theme="study"] {
   --club-tone: light-dark(#37748d, #65b6d0);
@@ -727,18 +730,6 @@ textarea {
   --club-second: light-dark(#ab4b76, #f28ab1);
   --club-pattern: none;
 }
-.club-hero[data-club-theme="music"] .club-emblem {
-  padding-block-start: 20px;
-}
-.club-hero[data-club-theme="music"]::after {
-  width: min(260px, 45%);
-  aspect-ratio: 1.5;
-  inset: auto 8px 8px auto;
-  border-style: double;
-  border-width: 3px;
-  outline-offset: -13px;
-  mask-image: linear-gradient(318deg, #000 12%, transparent 85%);
-}
 .club-ornaments {
   position: absolute;
   inset: 0 0 0 47%;
@@ -747,88 +738,52 @@ textarea {
   pointer-events: none;
   z-index: 1;
 }
-.club-ornament-rays {
-  position: absolute;
-  inset: auto 0 0 auto;
-  width: min(64%, 280px);
-  aspect-ratio: 1;
-  border-inline-end: 1px solid var(--club-gold);
-  background:
-    repeating-linear-gradient(128deg, transparent 0 14px, color-mix(in srgb, var(--club-gold) 52%, transparent) 14px 15px, transparent 15px 20px),
-    linear-gradient(135deg, transparent 40%, color-mix(in srgb, var(--club-second) 18%, transparent));
-  mask-image: radial-gradient(ellipse at 100% 100%, #000 10%, transparent 68%);
-}
 .club-motif {
   position: absolute;
-  inset: 20px 20px auto auto;
-  width: clamp(44px, 6vw, 78px);
-  aspect-ratio: 1;
+  inset: 24px 24px auto auto;
   display: grid;
   place-items: center;
-  border: 1px solid color-mix(in srgb, var(--club-gold) 56%, var(--edge));
-  border-radius: 24% 41% 28% 38%;
-  background: linear-gradient(145deg, color-mix(in srgb, var(--club-tone) 24%, var(--panel)), color-mix(in srgb, var(--club-second) 21%, var(--panel)));
-  color: light-dark(var(--club-tone), var(--club-gold));
-  box-shadow: 0 5px 16px var(--shadow-color), inset 0 1px color-mix(in srgb, white 20%, transparent);
-  transform: rotate(10deg);
+  width: 28px;
+  height: 28px;
+  color: var(--club-tone);
+  opacity: 0.85;
 }
 .club-motif > svg {
-  width: 60%;
-  height: 60%;
+  width: 100%;
+  height: 100%;
 }
-.club-ornament-spark {
-  position: absolute;
-  width: clamp(16px, 2.6vw, 35px);
-  height: auto;
-  color: var(--club-gold);
-}
-.club-ornament-spark-top {
-  inset: 15px auto auto 13%;
-}
-.club-ornament-spark-bottom {
-  inset: auto 13% 14px auto;
-  color: var(--club-second);
+.club-hero:has(.club-cloud-field) .club-motif {
+  color: #e6d6b7;
 }
 .club-staff {
   position: absolute;
-  inset: auto 21% 4% 2%;
-  height: 40px;
-  color: var(--club-gold);
-  background: repeating-linear-gradient(color-mix(in srgb, var(--club-tone) 58%, transparent) 0 1px, transparent 1px 9px);
-  mask-image: linear-gradient(90deg, transparent, #000 20%, #000 85%, transparent);
-  opacity: 0.84;
-  transform: rotate(-8deg);
+  inset: auto 8% 18px auto;
+  width: 44%;
+  height: 36px;
+  color: var(--club-tone);
+  background: repeating-linear-gradient(
+    to bottom,
+    color-mix(in srgb, currentColor 38%, transparent) 0 1px,
+    transparent 1px 8px
+  ) center / 100% 33px no-repeat;
+  opacity: 0.72;
 }
-.club-hero:has(.club-emblem:is(:hover, :focus-within)) .club-staff {
-  opacity: 1;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .app:not(.reduced) .club-staff {
-    transition: opacity 160ms ease-out;
-  }
+.club-hero:has(.club-cloud-field) .club-staff {
+  color: #dec8a9;
 }
 .club-staff > svg {
   position: absolute;
-  right: 12%;
-  top: -3px;
-  width: 27px;
-  height: 27px;
-}
-.club-staff > svg:nth-child(2) {
-  right: 29%;
-  top: 2px;
-  color: var(--club-second);
-}
-.club-staff > svg:nth-child(3) {
-  right: 46%;
-  top: 11px;
-  color: var(--club-tone);
+  top: 1px;
+  right: 22%;
+  width: 24px;
+  height: 24px;
 }
 .club-staff > .club-melody {
-  inset: 3px auto auto 10%;
-  width: 35%;
-  height: 34px;
-  color: var(--club-second);
+  top: 4px;
+  right: auto;
+  left: 12%;
+  width: 38%;
+  height: 27px;
 }
 .club-confetti {
   display: none;
@@ -853,7 +808,7 @@ textarea {
     border-radius: 2px;
     background: linear-gradient(100deg, white -15%, var(--ribbon-color) 48%, color-mix(in srgb, var(--ribbon-color) 77%, black));
     opacity: 0;
-    animation: club-ribbon-burst 1050ms var(--ribbon-delay) cubic-bezier(0.17, 0.55, 0.35, 1) both;
+    animation: club-ribbon-burst 1050ms calc(var(--ribbon-delay) + 120ms) cubic-bezier(0.17, 0.55, 0.35, 1) both;
   }
   .club-confetti > i:nth-child(3n) {
     width: 5px;
@@ -908,6 +863,13 @@ textarea {
   color: var(--text-secondary);
   font-size: calc(12px * var(--font-scale, 1));
   letter-spacing: 0;
+}
+.club-hero:has(.club-cloud-field) .club-hero-copy {
+  color: #fff;
+}
+.club-hero:has(.club-cloud-field) .club-hero-copy > p,
+.club-hero:has(.club-cloud-field) .club-hero-copy .detail-label {
+  color: #e5deed;
 }
 .detail-label {
   font-size: 11px;
@@ -990,6 +952,49 @@ textarea {
 .club-detail-tabs {
   margin: 0 0 16px;
 }
+.club-join {
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-items: start;
+  inline-size: min(160px, 100%);
+  block-size: 64px;
+}
+.club-join .club-join-placeholder {
+  display: inline-flex;
+  align-items: center;
+  align-self: start;
+  justify-content: center;
+  min-height: 44px;
+  margin-inline-start: 19px;
+  padding: 12px 24px;
+  gap: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .9), rgba(240, 220, 205, .9) 50%, rgba(220, 240, 255, .9));
+  box-shadow: 0 0 20px rgba(255, 255, 255, .15), inset 0 1px 0 rgba(255, 255, 255, .6);
+  color: #0d0a12;
+  font-family: Inter, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  transition: box-shadow .4s ease;
+}
+.club-join .club-join-placeholder:hover {
+  background: linear-gradient(135deg, rgba(255, 255, 255, .9), rgba(240, 220, 205, .9) 50%, rgba(220, 240, 255, .9));
+  box-shadow: 0 0 30px rgba(255, 220, 180, .35), inset 0 1px 0 rgba(255, 255, 255, .8);
+  color: #0d0a12;
+}
+.club-join-frame {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: -16px;
+  inline-size: calc(100% + 16px);
+  block-size: 100%;
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
+}
 .club-detail-tabs button {
   min-height: 44px;
 }
@@ -1019,9 +1024,91 @@ textarea {
   border-top: 1px solid var(--edge);
   padding-top: 16px;
 }
-.club-detail-panel .club-video {
+.club-detail-panel .club-film {
+  max-width: 640px;
+  margin: 16px 0 0;
+}
+.club-film-frame {
+  position: relative;
   display: block;
-  margin-top: 16px;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: #121318;
+}
+.club-film-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #121318;
+  pointer-events: none;
+}
+.club-film-fallback {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  color: var(--muted);
+  font-size: calc(12px * var(--font-scale, 1));
+}
+.club-film-open {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #fff;
+}
+.club-film-open-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid #ffffff2b;
+  border-radius: 999px;
+  background: #0c0d0fc7;
+  font-size: calc(13px * var(--font-scale, 1));
+}
+.club-film-open:hover .club-film-open-pill {
+  background: #0c0d0ff0;
+}
+.club-film-open:focus-visible {
+  outline: 2px solid var(--accent-border);
+  outline-offset: -2px;
+}
+.club-film-open:disabled {
+  cursor: wait;
+}
+.club-film figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: calc(11px * var(--font-scale, 1));
+}
+.club-film figcaption strong {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.club-film-status {
+  margin-top: 6px;
+  color: var(--success);
+  font-size: calc(11px * var(--font-scale, 1));
+}
+.club-film-error {
+  margin-top: 6px;
+  color: var(--danger);
+  font-size: calc(11px * var(--font-scale, 1));
 }
 .club-detail-panel .info-list {
   grid-template-columns: minmax(0, auto) minmax(0, 1fr);
@@ -1137,6 +1224,22 @@ textarea {
 .chat-main {
   min-height: 0;
   overflow: hidden;
+}
+/* 窄窗收起会话列表：聊天区吃满宽度，输入区仍然固定在聊天区底部 */
+.chat-layout.list-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+.chat-layout.list-collapsed .conversation-list {
+  display: none;
+}
+.chat-idle-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.chat-heading .list-toggle {
+  flex-shrink: 0;
 }
 .message-bubble {
   background: var(--surface-raised);
@@ -1331,6 +1434,17 @@ textarea {
   flex-wrap: wrap;
   gap: 12px;
 }
+/* 最后一行的分隔线贴着卡片底边时会和卡片边框形成两条线，去掉内侧那条。 */
+.setting:last-child,
+.message-row:last-child,
+.request-row:last-child,
+.reply:last-child,
+.admin-record:last-child {
+  border-bottom: 0;
+}
+.admin-table tr:last-child td {
+  border-bottom: 0;
+}
 .setting > div {
   flex-basis: 130px;
 }
@@ -1441,10 +1555,11 @@ textarea {
     gap: 22px;
   }
   .site-home-hero {
-    padding: 38px 30px;
+    padding: 16px 18px;
+    gap: 14px;
   }
-  .breadcrumb {
-    display: none;
+  .site-home-title h1 {
+    font-size: 20px;
   }
   .search-trigger {
     margin-left: 0;
@@ -1463,6 +1578,41 @@ textarea {
     padding: 9px 13px;
   }
 }
+/* 920×680 和系统放大时，侧栏收成图标栏，把宽度留给工具栏和私信输入框。 */
+@media (max-width: 1100px) {
+  .sidebar {
+    width: 64px;
+    padding: 20px 8px 0;
+  }
+  .school-brand {
+    justify-content: center;
+    gap: 0;
+    margin: 0 auto 22px;
+  }
+  .school-brand > div,
+  .sidebar-label,
+  .nav-item > span {
+    display: none;
+  }
+  .nav-item {
+    justify-content: center;
+    gap: 0;
+    padding: 10px 0;
+  }
+  .nav-item .badge {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    display: inline-flex;
+    min-width: 0;
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 0;
+    line-height: 0;
+  }
+}
 @media (max-width: 840px) {
   .club-hero,
   .detail-columns {
@@ -1474,9 +1624,6 @@ textarea {
   .club-emblem {
     grid-column: 1;
     grid-row: 3;
-  }
-  .club-hero[data-club-theme="music"] .club-emblem {
-    padding-block-start: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1637,16 +1784,6 @@ textarea {
 :root[data-theme="light"] .brand-logo-light {
   opacity: 1;
 }
-.titlebar-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-.titlebar-logo {
-  width: 18px;
-  height: 18px;
-}
 .school-brand {
   margin-inline: 6px;
 }
@@ -1656,9 +1793,11 @@ textarea {
   gap: 5px;
   flex: 0 0 auto;
 }
-.sidebar-app-logo {
+.sidebar-school-crest {
   width: 34px;
-  height: 34px;
+  height: 40px;
+  object-fit: contain;
+  display: block;
 }
 .auth-brand-marks {
   display: flex;

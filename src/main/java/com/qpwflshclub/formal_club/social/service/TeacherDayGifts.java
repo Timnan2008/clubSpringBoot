@@ -23,6 +23,10 @@ public class TeacherDayGifts {
     private final Set<String> recipients;
     private final ObjectMapper json = new ObjectMapper();
 
+    /** 本地不连数据库运行时设 club.teacher-day-gifts.distribute-on-startup=false 跳过启动时查教师表。 */
+    @Value("${club.teacher-day-gifts.distribute-on-startup:true}")
+    private boolean distributeOnStartup = true;
+
     public TeacherDayGifts(
         @Value("${club.teacher-day-file:./data/accounts/teacher-day-2026.json}") String path,
         TeacherRepository teachers
@@ -55,7 +59,7 @@ public class TeacherDayGifts {
 
     @EventListener(ApplicationReadyEvent.class)
     public synchronized void distribute() throws IOException {
-        if (!thisYear()) return;
+        if (!distributeOnStartup || !thisYear()) return;
         Set<String> before = new LinkedHashSet<>(recipients);
         for (var teacher : teachers.findAll())
             recipients.add(SchoolAccounts.key(teacher.getEmail()));

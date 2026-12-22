@@ -16,26 +16,19 @@
       <video
         th:if="${entry.fileFormat().name() == 'VIDEO'}"
         controls
+        controlslist="nodownload"
         playsinline
         preload="none"
         th:src="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
       ></video>
-      <a
-        class="work-image"
-        th:if="${entry.fileFormat().inlineImage()}"
-        th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
-      >
+      <div class="work-image" th:if="${entry.fileFormat().inlineImage()}">
         <img
           loading="lazy"
           th:src="@{/page/club-exhibition/file/{id}(id=${entry.video()})}"
           th:alt="${entry.clubName()}"
         />
-      </a>
-      <a
-        class="download"
-        th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()},download=true)}"
-        >下载作品</a
-      >
+      </div>
+      <p th:if="${!entry.fileFormat().onlinePreview()}">此格式暂不支持在线预览。</p>
       <p
         th:if="${phase == 'RESULTS'}"
         th:text="${(counts.containsKey(entry.club()) ? counts.get(entry.club()) : 0) + ' 个赞'}"

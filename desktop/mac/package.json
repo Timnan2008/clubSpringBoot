@@ -23,7 +23,8 @@
     "preview": "npm run build && electron . --club-preview=student",
     "preview:teacher": "npm run build && electron . --club-preview=teacher",
     "preview:admin": "npm run build && electron . --club-preview=admin",
-    "test:preview": "node tests/campus-preview-smoke.cjs"
+    "test:preview": "node tests/campus-preview-smoke.cjs",
+    "test:player": "node tests/player-smoke.cjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "2.1.10",

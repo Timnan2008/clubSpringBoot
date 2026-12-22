@@ -26,25 +26,32 @@ export default function PixelTransition({
     if (value) onActivate?.();
     timeline.current?.kill();
     const pixels = grid.current.children;
-    const reveal = () => {
-      setShown(value);
-      active.current.style.visibility = value ? "visible" : "hidden";
-    };
+    setShown(value);
     if (
       matchMedia("(prefers-reduced-motion: reduce)").matches ||
       grid.current.closest(".reduced")
     ) {
       gsap.set(pixels, { opacity: 0 });
-      reveal();
+      gsap.set(active.current, { autoAlpha: value ? 1 : 0 });
       return;
     }
     const duration = Math.max(0.05, animationStepDuration);
     gsap.set(pixels, { opacity: 0 });
     timeline.current = gsap
       .timeline()
-      .to(pixels, { opacity: 1, duration: 0, stagger: { amount: duration, from: "random" } })
-      .call(reveal)
-      .to(pixels, { opacity: 0, duration: 0, stagger: { amount: duration, from: "random" } });
+      .to(active.current, { autoAlpha: value ? 1 : 0, duration: duration * 2, ease: "power2.inOut" }, 0)
+      .to(pixels, {
+        opacity: 0.32,
+        duration: duration * 0.55,
+        stagger: { amount: duration * 0.7, from: "random" },
+        ease: "sine.out",
+      }, 0)
+      .to(pixels, {
+        opacity: 0,
+        duration: duration * 0.7,
+        stagger: { amount: duration * 0.7, from: "random" },
+        ease: "sine.inOut",
+      }, duration * 0.85);
   };
   useEffect(() => () => timeline.current?.kill(), []);
   const count = Math.min(16, Math.max(2, gridSize));
