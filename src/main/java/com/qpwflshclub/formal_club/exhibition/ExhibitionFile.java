@@ -37,6 +37,23 @@ public enum ExhibitionFile {
         return this == IMAGE || this == PNG;
     }
 
+    /** 可以在上传时生成缩小版预览的图片格式。 */
+    public boolean previewImage() {
+        return this == IMAGE || this == PNG;
+    }
+
+    /** 可以用 ffmpeg 生成小视频预览的格式。 */
+    public boolean previewVideo() {
+        return this == VIDEO;
+    }
+
+    /** 预览文件扩展名；没有预览的格式返回 null。 */
+    public String previewExtension() {
+        if (previewImage()) return "jpg";
+        if (previewVideo()) return "mp4";
+        return null;
+    }
+
     static ExhibitionFile detect(Path file, String name) throws IOException {
         String lower = Objects.toString(name, "").toLowerCase(Locale.ROOT);
         String signature;

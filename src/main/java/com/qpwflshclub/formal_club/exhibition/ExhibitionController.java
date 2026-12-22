@@ -23,6 +23,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.*;
 import org.springframework.http.*;
 import org.springframework.stereotype.Controller;
@@ -60,6 +61,9 @@ public class ExhibitionController {
     private final ClubRepository clubs;
     private final AccountProfiles profiles;
     private final String voteManagerKey;
+    /** 服务器上的 ffmpeg 路径/命令；留空则视频只打包不转码。 */
+    @Value("${club.exhibition-ffmpeg:}")
+    private String ffmpeg = "";
 
     public record SubmissionChoice(int id, String clubName) {}
 
@@ -266,13 +270,37 @@ public class ExhibitionController {
         String name = cleanFilename(filename);
         String id = UUID.randomUUID().toString();
         Path input = store.stagingFile();
-        Path output = null;
+        Path zip = store.originalZip(id);
+        Path preview = null;
         boolean saved = false;
         try {
             Files.copy(stream, input, StandardCopyOption.REPLACE_EXISTING);
             ExhibitionFile format = ExhibitionFile.detect(input, name);
-            output = store.file(id, format);
-            Files.move(input, output, StandardCopyOption.ATOMIC_MOVE);
+            // 先做出轻量预览：图片缩到最长边 1440 的 JPEG；视频在服务器有 ffmpeg 时转低码率 MP4。
+            Path previewPath = store.preview(id, format);
+            if (previewPath != null) {
+                try {
+                    if (format.previewImage()) {
+                        ExhibitionMedia.writeImagePreview(input, previewPath);
+                    } else if (format.previewVideo()) {
+                        ExhibitionMedia.writeVideoPreview(input, previewPath, ffmpeg);
+                    }
+                    if (
+                        Files.isRegularFile(previewPath) && Files.size(previewPath) > 0
+                    ) {
+                        preview = previewPath;
+                    } else {
+                        ExhibitionMedia.deleteQuietly(previewPath);
+                    }
+                } catch (IOException e) {
+                    LoggerFactory.getLogger(ExhibitionController.class).warn(
+                        "展品预览生成失败，回退到原文件：{}", e.toString()
+                    );
+                    ExhibitionMedia.deleteQuietly(previewPath);
+                }
+            }
+            // 原始文件压缩成 zip 存起来（有人要原文件时再单独解压）。
+            ExhibitionMedia.compressOriginal(input, zip, id + "." + format.extension);
             var previous = store.submit(
                 new Entry(
                     club,
@@ -289,12 +317,13 @@ public class ExhibitionController {
                 canManageClub
             );
             saved = true;
-            if (previous != null) removeTemporary(
-                store.file(previous.video(), previous.fileFormat())
-            );
+            if (previous != null) removeMedia(previous);
         } finally {
             removeTemporary(input);
-            if (!saved && output != null) removeTemporary(output);
+            if (!saved) {
+                if (zip != null) removeTemporary(zip);
+                if (preview != null) removeTemporary(preview);
+            }
         }
         return Map.of(
             "ok",
@@ -391,11 +420,21 @@ public class ExhibitionController {
             throw SchoolAccounts.error(404, "作品不存在");
         }
         ExhibitionFile format = entry.fileFormat();
-        if (!staff && (download || format.attachment)) {
-            throw SchoolAccounts.error(403, "仅教师和管理员可下载作品");
+        // 在线看默认给压缩预览；点“下载原文件”时才从 zip 里单独解压那一份原文件。
+        if (!download && format.previewExtension() != null) {
+            Path preview = store.preview(id, format);
+            if (preview != null && Files.isRegularFile(preview)) {
+                String type = format.previewImage() ? "image/jpeg" : "video/mp4";
+                return ResponseEntity
+                    .ok()
+                    .contentType(MediaType.parseMediaType(type))
+                    .cacheControl(CacheControl.noStore())
+                    .header("X-Content-Type-Options", "nosniff")
+                    .body(new FileSystemResource(preview));
+            }
         }
-        Path path = store.file(id, format);
-        if (!Files.isRegularFile(path)) throw SchoolAccounts.error(404, "作品不存在");
+        Path path = originalPath(id, format);
+        if (path == null) throw SchoolAccounts.error(404, "作品不存在");
         var response = ResponseEntity.ok().contentType(
             MediaType.parseMediaType(format.contentType)
         );
@@ -453,6 +492,28 @@ public class ExhibitionController {
 
     private static boolean student(UserBase user) {
         return user instanceof User || user instanceof ClubPresident;
+    }
+
+    /** 原始文件：优先旧版散文件，其次从 zip 里单独解压缓存。 */
+    private Path originalPath(String id, ExhibitionFile format) throws IOException {
+        Path plain = store.file(id, format);
+        if (Files.isRegularFile(plain)) return plain;
+        Path extracted = ExhibitionMedia.extractOriginal(
+            store.originalZip(id),
+            store.extracted(id, format)
+        );
+        return extracted != null && Files.isRegularFile(extracted) ? extracted : null;
+    }
+
+    /** 替换投稿时清掉旧稿的散文件、zip、预览和解压缓存。 */
+    private void removeMedia(Entry entry) {
+        ExhibitionFile format = entry.fileFormat();
+        String id = entry.video();
+        removeTemporary(store.file(id, format));
+        removeTemporary(store.originalZip(id));
+        Path preview = store.preview(id, format);
+        if (preview != null) removeTemporary(preview);
+        removeTemporary(store.extracted(id, format));
     }
 
     private static void removeTemporary(Path path) {

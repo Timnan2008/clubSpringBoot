@@ -29,6 +29,14 @@
         />
       </div>
       <p th:if="${!entry.fileFormat().onlinePreview()}">此格式暂不支持在线预览。</p>
+      <p class="work-links">
+        <a
+          th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()},download=true)}"
+          download
+          >下载原文件</a
+        >
+        <span th:if="${entry.fileFormat().previewExtension() != null}">（页面中显示的是压缩预览）</span>
+      </p>
       <p
         th:if="${phase == 'RESULTS'}"
         th:text="${(counts.containsKey(entry.club()) ? counts.get(entry.club()) : 0) + ' 个赞'}"

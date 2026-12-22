@@ -158,6 +158,22 @@ public class ExhibitionStore {
         return root.resolve(id + "." + format.extension);
     }
 
+    /** 上传后原始文件打包存放的位置（新投稿用）；旧的纯文件仍然可以直接读取。 */
+    Path originalZip(String id) {
+        return root.resolve(id + ".zip");
+    }
+
+    /** 压缩后的在线预览文件；没有预览时返回 null。 */
+    Path preview(String id, ExhibitionFile format) {
+        String ext = format.previewExtension();
+        return ext == null ? null : root.resolve(id + "-preview." + ext);
+    }
+
+    /** 有人请求原始文件时，从压缩包里单独解压出来的缓存位置。 */
+    Path extracted(String id, ExhibitionFile format) {
+        return root.resolve("extracted").resolve(id + "." + format.extension);
+    }
+
     Path stagingFile() throws IOException {
         Files.createDirectories(root);
         return Files.createTempFile(root, "upload-", ".part");

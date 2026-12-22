@@ -18,6 +18,8 @@ import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Entry;
 import com.qpwflshclub.formal_club.social.service.AccountProfiles;
 import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
 import com.qpwflshclub.formal_club.workspace.service.WorkspaceAccess;
+import java.awt.Color;
+import java.awt.image.BufferedImage;
 import java.nio.file.*;
 import java.time.Clock;
 import java.time.Instant;
@@ -25,8 +27,12 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.*;
 import java.util.concurrent.Executors;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.server.ResponseStatusException;
@@ -251,20 +257,26 @@ class ExhibitionTest {
             .andExpect(content().string(not(containsString(submission.video()))));
         mvc.perform(get(page + "/file/" + submission.video())).andExpect(status().isNotFound());
         mvc.perform(get(video).session(studentSession).param("download", "true"))
-            .andExpect(status().isForbidden());
-        mvc.perform(get(video).param("download", "true")).andExpect(status().isForbidden());
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", containsString("attachment")));
+        mvc.perform(get(video).param("download", "true"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", containsString("attachment")));
         mvc.perform(get(video).session(adminSession).param("download", "true"))
             .andExpect(status().isOk())
             .andExpect(header().string("Content-Disposition", containsString("attachment")));
         mvc.perform(get(video).session(ownerSession).param("download", "true"))
-            .andExpect(status().isForbidden());
-        mvc.perform(get(originalFile).session(studentSession)).andExpect(status().isForbidden());
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", containsString("attachment")));
+        mvc.perform(get(originalFile).session(studentSession))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", containsString("attachment")));
         mvc.perform(get(originalFile).session(teacherSession)).andExpect(status().isOk())
             .andExpect(header().string("Content-Disposition", containsString("attachment")));
         mvc.perform(get(home).session(studentSession))
             .andExpect(content().string(containsString("nodownload")))
-            .andExpect(content().string(not(containsString("下载作品"))))
-            .andExpect(content().string(not(containsString(originalFile))));
+            .andExpect(content().string(containsString("下载原文件")))
+            .andExpect(content().string(containsString(originalFile)));
         mvc.perform(get(page).session(teacherSession))
             .andExpect(content().string(containsString("下载作品")));
         mvc.perform(get(video).header("Range", "bytes=0-1")).andExpect(status().isPartialContent());
@@ -467,6 +479,103 @@ class ExhibitionTest {
         assertEquals("青源制造", state.entries().get(2_000_000_002).clubName());
         assertEquals("existing", state.entries().get(2_000_000_002).video());
         assertEquals(2_000_000_002, state.votes().get("student"));
+    }
+
+    @Test
+    void imagePreviewIsSmallerAndOriginalIsZipped() throws Exception {
+        var store = store();
+        String id = UUID.randomUUID().toString();
+        var image = new BufferedImage(2000, 1500, BufferedImage.TYPE_INT_RGB);
+        for (int x = 0; x < image.getWidth(); x++) {
+            for (int y = 0; y < image.getHeight(); y++) {
+                image.setRGB(x, y, (x * 31 + y * 17) & 0xFFFFFF);
+            }
+        }
+        Path source = directory.resolve("source-" + id + ".png");
+        ImageIO.write(image, "png", source.toFile());
+
+        Path preview = store.preview(id, ExhibitionFile.PNG);
+        assertNotNull(preview);
+        ExhibitionMedia.writeImagePreview(source, preview);
+        var scaled = ImageIO.read(preview.toFile());
+        assertEquals(1440, scaled.getWidth());
+        assertEquals(1080, scaled.getHeight());
+        assertTrue(Files.size(preview) < Files.size(source));
+
+        Path zip = store.originalZip(id);
+        ExhibitionMedia.compressOriginal(source, zip, id + ".png");
+        assertTrue(Files.isRegularFile(zip));
+        Path extracted = ExhibitionMedia.extractOriginal(
+            zip, store.extracted(id, ExhibitionFile.PNG)
+        );
+        assertNotNull(extracted);
+        assertArrayEquals(Files.readAllBytes(source), Files.readAllBytes(extracted));
+        // 第二次请求直接复用解压缓存
+        assertEquals(
+            extracted.toAbsolutePath(),
+            ExhibitionMedia.extractOriginal(zip, extracted).toAbsolutePath()
+        );
+    }
+
+    @Test
+    void galleryServesCompressedPreviewAndDownloadsOriginalFromZip() throws Exception {
+        var store = store();
+        time = SUBMISSION_START;
+        String id = UUID.randomUUID().toString();
+        var entry = new ExhibitionStore.Entry(
+            1, "社团一", "", "", id, false, ExhibitionFile.PNG, "submitter", "作品.png"
+        );
+        store.submit(entry, time, true);
+        store.review(1, id, true);
+
+        var image = new BufferedImage(1200, 800, BufferedImage.TYPE_INT_RGB);
+        var g = image.createGraphics();
+        g.setColor(Color.ORANGE);
+        g.fillRect(0, 0, 1200, 800);
+        g.dispose();
+        Path source = directory.resolve("upload-" + id + ".png");
+        ImageIO.write(image, "png", source.toFile());
+        ExhibitionMedia.writeImagePreview(source, store.preview(id, ExhibitionFile.PNG));
+        ExhibitionMedia.compressOriginal(source, store.originalZip(id), id + ".png");
+        time = VOTING_START;
+
+        var accounts = mock(SchoolAccounts.class);
+        when(accounts.current(any())).thenThrow(
+            new ResponseStatusException(HttpStatus.UNAUTHORIZED)
+        );
+        var controller = new ExhibitionController(
+            store,
+            accounts,
+            mock(WorkspaceAccess.class),
+            mock(ClubRepository.class),
+            mock(AccountProfiles.class)
+        );
+        var request = new MockHttpServletRequest();
+
+        var preview = controller.video(id, false, request);
+        assertEquals("image/jpeg", preview.getHeaders().getContentType().toString());
+        assertNotEquals(
+            "attachment",
+            preview.getHeaders().getContentDisposition().getType()
+        );
+        var previewBody = (FileSystemResource) preview.getBody();
+        assertArrayEquals(
+            Files.readAllBytes(store.preview(id, ExhibitionFile.PNG)),
+            Files.readAllBytes(previewBody.getFile().toPath())
+        );
+
+        var downloaded = controller.video(id, true, request);
+        assertEquals(
+            "attachment",
+            downloaded.getHeaders().getContentDisposition().getType()
+        );
+        var originalBody = (FileSystemResource) downloaded.getBody();
+        assertArrayEquals(
+            Files.readAllBytes(source),
+            Files.readAllBytes(originalBody.getFile().toPath())
+        );
+        // 解压出的原文件会缓存在 extracted/ 下
+        assertTrue(Files.isRegularFile(store.extracted(id, ExhibitionFile.PNG)));
     }
 
     private ExhibitionStore store() {
