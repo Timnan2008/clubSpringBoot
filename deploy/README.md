@@ -30,6 +30,20 @@ python3 deploy/deploy-main.py --host root@your-server --identity /path/to/privat
 
 ### 桌面客户端安装包
 
-网站页头和首页的「下载桌面客户端」指向 `/download/desktop`，由 Spring Boot 直接返回安装包，不经过 Nginx 目录。把 `desktop` 中 `npm run dist` 生成的 `QingpuWFL-Club-Setup-<版本>.exe` 上传到服务器 `CLUB_DESKTOP_INSTALLER` 指定的目录（示例配置为 `/opt/club-app/desktop/release`）；该变量也可以直接指向单个 exe 文件。指向目录时始终下载其中版本号最新的 `QingpuWFL-Club-Setup-*.exe`，客户端升级版本后只需上传新文件，不必修改站点代码。升级客户端时保留旧 exe 或替换都可以；若目录内没有安装包，页面会提示「桌面客户端安装包暂未发布」而不是直接报错。
+首页、页头和页脚共用 `/download/desktop`。安装包单独发布，更新主站 JAR 不会上传安装包。将通过测试的 Windows 构建产物 `QingpuWFL-Club-Setup-<版本>.exe` 暂存到服务器，核对 SHA-256 后再移入 `/opt/club-app/desktop/release/`。当前 Spring Boot 版本默认从该目录选择版本号最高的安装包。也可用 `CLUB_DESKTOP_INSTALLER` 指定其他目录或固定文件。
+
+**兼容固定查找 1.1.5 的旧版主站**
+
+旧版 JAR 找不到指定文件时会返回空白 404。需要继续运行该版本时，在官网 HTTPS 的 `server` 内引入 `include /etc/nginx/snippets/desktop-download-legacy.conf;`，片段来自 [nginx/desktop-download-legacy.conf](nginx/desktop-download-legacy.conf)。该配置只在下载接口返回 404 时读取备用安装包。首次启用前创建下面的软链接，确认 Nginx 用户可读，然后执行 `nginx -t && systemctl reload nginx`。
+
+```sh
+cd /opt/club-app/desktop || exit 1
+installer=release/QingpuWFL-Club-Setup-1.2.5.exe  # 换成已校验的新版本
+test -s "$installer" && sudo -u www-data test -r "$installer" &&
+  ln -s "$installer" "setup-$$.tmp" &&
+  mv -Tf "setup-$$.tmp" QingpuWFL-Club-Setup.exe
+```
+
+使用旧版主站期间，每次发布都要将软链接切换到新文件。发布后检查 `curl -fsSI https://qpwflhsclub.com/download/desktop` 的状态码、附件名和文件大小，并核对实际下载文件的 SHA-256。升级主站后，先从服务器直接请求 `http://127.0.0.1:8088/download/desktop`，确认 Spring Boot 独立返回正确的安装包，再移除上述 include 并检查、重载 Nginx。
 
 预约源码修改后重新同步 `booking/school/` 并重启预约服务以清理 PHP 缓存。使用根目录构建的共享导航；`school/aero-shards/` 保留早期动画组件源码，其独立构建会覆盖同名导航包，应最后重新运行根目录 `npm run build`。
