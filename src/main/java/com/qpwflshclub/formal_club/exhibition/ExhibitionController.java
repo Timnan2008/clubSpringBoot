@@ -571,11 +571,10 @@ public class ExhibitionController {
     private Path originalPath(String id, ExhibitionFile format) throws IOException {
         Path plain = store.file(id, format);
         if (Files.isRegularFile(plain)) return plain;
-        // 旧版还没有识别 PDF 时，原文件统一存成 <id>.bin；按内容识别后仍要能找到它。
-        for (ExhibitionFile legacy : ExhibitionFile.values()) {
-            if (legacy == format) continue;
-            Path candidate = store.file(id, legacy);
-            if (Files.isRegularFile(candidate)) return candidate;
+        // 旧版 PDF/MOV 识别成 ORIGINAL，散文件仍保存在 <id>.bin。
+        if (format.pdf() || format.video()) {
+            Path legacy = store.file(id, ExhibitionFile.ORIGINAL);
+            if (Files.isRegularFile(legacy)) return legacy;
         }
         Path extracted = ExhibitionMedia.extractOriginal(
             store.originalZip(id),

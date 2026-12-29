@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="/javascript/darkveil/home.css?v=20260912-25" />
     <script defer src="/javascript/darkveil/home.js?v=20260912-25"></script>
     <link rel="stylesheet" href="/css/club-exhibition.css?v=20261229-1" />
-    <link rel="stylesheet" href="/css/exhibition-gallery.css?v=20261229-1" />
+    <link rel="stylesheet" href="/css/exhibition-gallery.css?v=20261229-2" />
     <script type="module" src="/javascript/club-exhibition.js?v=20261229-1"></script>
     <title th:text="${entry.clubName()} + ' · 优秀社长评选'">作品 · 优秀社长评选</title>
   </head>
@@ -65,7 +65,7 @@
           <div class="work-heading">
             <h1 id="work-title" th:text="${entry.clubName()}">社团作品</h1>
             <p class="work-submitter" th:if="${submitter != null}">
-              <a th:href="@{/page/profile(account=${entry.submitter()})}">
+              <a th:href="@{/page/user/home(account=${entry.submitter()})}">
                 <img
                   th:if="${!#strings.isEmpty(submitter.avatarUrl())}"
                   th:src="${submitter.avatarUrl()}"
@@ -107,7 +107,6 @@
           <p th:if="${!format.onlinePreview()}">
             此格式暂不支持在线预览。
             <a
-              th:if="${canDownload}"
               th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()},download=true)}"
               >下载原文件</a
             >

@@ -24,7 +24,7 @@
           th:title="${entry.clubName()}"
         >
           <img
-            th:src="${club != null ? club.clubItem : '/other%20photo/WFL-crest.svg'}"
+            th:src="${club != null && !#strings.isEmpty(club.clubItem) ? club.clubItem : '/other%20photo/WFL-crest.svg'}"
             alt=""
             width="44"
             height="44"
