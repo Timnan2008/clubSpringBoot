@@ -23,7 +23,10 @@ python3 deploy/deploy-main.py --host root@your-server --identity /path/to/privat
 
 - 图片（jpg/png）：等比缩到最长边 1440 px 的 JPEG 预览；
 - 视频（mp4）：服务器装了 ffmpeg 时转成 1280 宽的低码率 MP4，没有 ffmpeg 时回退到原视频；
-- 其余格式（pdf/pptx 等）：只压缩存储，不生成预览。
+- PDF：按 `%PDF-` 文件头识别，原文件直接内嵌在线查看；
+- 其余格式（pptx、exe、iMovie 工程等）：只压缩存储，不生成预览。
+
+作品卡片点社团名进入 `/page/club-exhibition/work/{id}`：视频进入即播放（有声自动播放被浏览器拦截时自动静音播放），PDF 直接内嵌显示，点赞按钮就在详情页；点社团头像进入社团主页（可给社团点赞）。
 
 页面里展示的是压缩预览；点「下载原文件」时才从 zip 里单独解压那一份，缓存到展览目录下的 extracted/。
 在服务器上配置 ffmpeg 的命令或路径：环境变量 CLUB_EXHIBITION_FFMPEG（或 spring 配置 club.exhibition-ffmpeg），例如 /usr/bin/ffmpeg。

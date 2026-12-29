@@ -578,6 +578,155 @@ class ExhibitionTest {
         assertTrue(Files.isRegularFile(store.extracted(id, ExhibitionFile.PNG)));
     }
 
+
+    @Test
+    void pdfIsServedInlineAndWorkDetailPlaysVideoWithVote() throws Exception {
+        var upload = directory.resolve("upload");
+        Files.writeString(upload, "%PDF-1.7\nfixture\n");
+        assertEquals(ExhibitionFile.PDF, ExhibitionFile.detect(upload, "作品.pdf"));
+        assertTrue(ExhibitionFile.PDF.onlinePreview());
+        assertFalse(ExhibitionFile.PDF.attachment);
+        Files.write(upload, java.util.HexFormat.of().parseHex("0000001466747970717420206d6f6f76"));
+        assertEquals(ExhibitionFile.MOV, ExhibitionFile.detect(upload, "作品.MOV"));
+        assertTrue(ExhibitionFile.MOV.previewVideo());
+        assertEquals("mp4", ExhibitionFile.MOV.previewExtension());
+        assertEquals(
+            ExhibitionFile.MOV,
+            ExhibitionFile.correctLegacy(ExhibitionFile.ORIGINAL, "旧作品.mov")
+        );
+        assertEquals(
+            ExhibitionFile.ORIGINAL,
+            ExhibitionFile.correctLegacy(ExhibitionFile.ORIGINAL, "程序.exe")
+        );
+
+        var store = store();
+        var student = new User();
+        student.setEmail("student@example.test");
+        student.setUsername("测试同学");
+        var users = mock(IUserService.class);
+        when(users.findByEmail(student.getEmail())).thenReturn(student);
+        var accounts = spy(new SchoolAccounts(users, null, null, null, null));
+        var studentKey = SchoolAccounts.key(student.getEmail());
+        doReturn(student).when(accounts).find(studentKey);
+        doReturn(
+            Map.of(
+                studentKey,
+                new SchoolAccounts.Account(
+                    studentKey,
+                    "测试同学",
+                    "",
+                    "student",
+                    "/api/campus-social/avatars/" + studentKey
+                )
+            )
+        )
+            .when(accounts)
+            .directory();
+        var workspace = spy(new WorkspaceAccess(users, null));
+        doReturn(List.of()).when(workspace).clubs(student);
+        var club = new Club();
+        club.setId(1);
+        club.setClubName("社团一");
+        club.setClubItem("/other%20photo/club-one.png");
+        var clubs = mock(ClubRepository.class);
+        when(clubs.findById(1)).thenReturn(Optional.of(club));
+        var profiles = new AccountProfiles(directory.resolve("profiles.json").toString());
+        var templates = new ClassLoaderTemplateResolver();
+        templates.setPrefix("templates/");
+        templates.setSuffix(".html");
+        templates.setTemplateMode("HTML");
+        templates.setCharacterEncoding("UTF-8");
+        var engine = new SpringTemplateEngine();
+        engine.setTemplateResolver(templates);
+        var views = new ThymeleafViewResolver();
+        views.setTemplateEngine(engine);
+        views.setCharacterEncoding("UTF-8");
+        var mvc = MockMvcBuilders.standaloneSetup(
+            new ExhibitionController(store, accounts, workspace, clubs, profiles, "manager-key")
+        )
+            .setViewResolvers(views)
+            .build();
+        var page = "/page/club-exhibition";
+
+        // 旧数据：PDF 曾被识别成 ORIGINAL，原文件叫 <id>.bin，读取时按原文件名认回 PDF
+        var pdfId = UUID.randomUUID().toString();
+        var legacyPdf = new Entry(
+            1,
+            "社团一",
+            "",
+            "",
+            pdfId,
+            false,
+            ExhibitionFile.ORIGINAL,
+            studentKey,
+            "展板.pdf"
+        );
+        store.submit(legacyPdf, time, true);
+        Files.writeString(store.file(pdfId, ExhibitionFile.ORIGINAL), "%PDF-1.7 legacy");
+        var videoId = UUID.randomUUID().toString();
+        var video = new Entry(
+            2,
+            "社团二",
+            "",
+            "",
+            videoId,
+            false,
+            ExhibitionFile.VIDEO,
+            studentKey,
+            "作品.mp4"
+        );
+        store.submit(video, time, true);
+        Files.writeString(store.file(videoId, ExhibitionFile.VIDEO), "video fixture");
+        time = DEADLINE.minusSeconds(1);
+        store.review(1, pdfId, true);
+        store.review(2, videoId, true);
+        assertEquals(ExhibitionFile.PDF, store.read().entries().get(1).fileFormat());
+        time = DEADLINE;
+
+        var pdfFile = page + "/file/" + pdfId;
+        mvc.perform(get(pdfFile))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Type", "application/pdf"))
+            .andExpect(header().string("Content-Disposition", containsString("inline")))
+            .andExpect(content().string("%PDF-1.7 legacy"));
+
+        var studentSession = session(student.getEmail());
+        mvc.perform(get(page + "/work/" + pdfId).session(studentSession))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("id=\"work-pdf\"")))
+            .andExpect(content().string(containsString(pdfFile)))
+            .andExpect(content().string(containsString("/page/clubs/1")))
+            .andExpect(content().string(containsString("action=\"/api/club-exhibition/vote\"")))
+            .andExpect(content().string(containsString(">点赞</button>")));
+        mvc.perform(get(page + "/work/" + pdfId))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("登录校园账号后点赞")));
+        mvc.perform(get(page + "/work/" + videoId).session(studentSession))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("id=\"work-video\"")))
+            .andExpect(content().string(containsString("autoplay")))
+            .andExpect(content().string(containsString("muted")));
+        mvc.perform(get(page + "/work/" + legacyPdf.video()).session(studentSession))
+            .andExpect(content().string(not(containsString("此格式暂不支持在线预览"))));
+        mvc.perform(get(page + "/work/" + UUID.randomUUID()))
+            .andExpect(status().isNotFound());
+
+        mvc.perform(get(page + "/home").session(studentSession))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("href=\"/page/clubs/1\"")))
+            .andExpect(content().string(containsString("work-doc")))
+            .andExpect(content().string(containsString(page + "/work/" + pdfId)));
+        mvc.perform(get(page + "/file/" + pdfId).session(studentSession).param("download", "true"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", containsString("attachment")));
+        mvc.perform(post("/api/club-exhibition/vote").session(studentSession)
+            .header("X-Workspace-Token", "test").param("club", "1"))
+            .andExpect(status().isOk());
+        mvc.perform(get(page + "/work/" + pdfId).session(studentSession))
+            .andExpect(content().string(containsString("你已点赞")))
+            .andExpect(content().string(not(containsString(">点赞</button>"))));
+    }
+
     private ExhibitionStore store() {
         return new ExhibitionStore(
             new ObjectMapper(),

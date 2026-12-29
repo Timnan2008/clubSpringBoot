@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="icon" type="image/svg+xml" href="/brand/logo-light.svg" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/svg+xml" href="/brand/logo-dark.svg" media="(prefers-color-scheme: dark)" />
+    <link rel="stylesheet" href="/javascript/darkveil/home.css?v=20260912-25" />
+    <script defer src="/javascript/darkveil/home.js?v=20260912-25"></script>
+    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261229-1" />
+    <link rel="stylesheet" href="/css/exhibition-gallery.css?v=20261229-1" />
+    <script type="module" src="/javascript/club-exhibition.js?v=20261229-1"></script>
+    <title th:text="${entry.clubName()} + ' · 优秀社长评选'">作品 · 优秀社长评选</title>
+  </head>
+  <body>
+    <div class="exhibition-backdrop" aria-hidden="true">
+      <div id="darkveil-background"></div>
+    </div>
+    <main id="exhibition" th:data-token="${token}">
+      <nav class="exhibition-nav" aria-label="网站导航">
+        <a class="brand" href="/">
+          <img class="brand-mark" src="/other%20photo/WFL-crest.svg" alt="" width="26" height="33" />
+          <span>社团官网</span>
+        </a>
+        <a
+          class="nav-action"
+          th:if="${!loggedIn}"
+          th:href="@{/page/user/login(next=${loginNext})}"
+          >登录校园账号</a
+        >
+        <a class="nav-action" th:if="${!manageable.isEmpty()}" href="/page/club/workspace"
+          >社团工作台</a
+        >
+      </nav>
+
+      <p class="work-back">
+        <a th:href="@{/page/club-exhibition}">← 返回作品展示</a>
+      </p>
+
+      <section class="panel work-card" aria-labelledby="work-title">
+        <div class="work-head">
+          <a
+            th:if="${club != null}"
+            class="work-avatar work-avatar--large"
+            th:href="@{/page/clubs/{id}(id=${entry.club()})}"
+            th:aria-label="${'进入' + entry.clubName() + '社团主页'}"
+            th:title="${entry.clubName()}"
+          >
+            <img
+              th:src="${club.clubItem} ?: '/other%20photo/WFL-crest.svg'"
+              alt=""
+              width="64"
+              height="64"
+            />
+          </a>
+          <img
+            th:unless="${club != null}"
+            class="work-avatar work-avatar--large"
+            src="/other%20photo/WFL-crest.svg"
+            alt=""
+            width="64"
+            height="64"
+          />
+          <div class="work-heading">
+            <h1 id="work-title" th:text="${entry.clubName()}">社团作品</h1>
+            <p class="work-submitter" th:if="${submitter != null}">
+              <a th:href="@{/page/profile(account=${entry.submitter()})}">
+                <img
+                  th:if="${!#strings.isEmpty(submitter.avatarUrl())}"
+                  th:src="${submitter.avatarUrl()}"
+                  alt=""
+                  width="28"
+                  height="28"
+                />
+                <span th:text="${submitter.name()}">投稿同学</span>
+              </a>
+            </p>
+          </div>
+        </div>
+
+        <div class="work-stage">
+          <video
+            th:if="${format.video()}"
+            id="work-video"
+            controls
+            controlslist="nodownload"
+            playsinline
+            preload="auto"
+            autoplay
+            muted
+            th:src="${fileUrl}"
+          ></video>
+          <iframe
+            th:if="${format.pdf()}"
+            id="work-pdf"
+            class="work-pdf"
+            th:src="${fileUrl} + '#view=FitH'"
+            th:title="${entry.clubName()} + ' 的作品 PDF'"
+          ></iframe>
+          <img
+            th:if="${format.inlineImage()}"
+            class="work-picture"
+            th:src="${fileUrl}"
+            th:alt="${entry.clubName()} + ' 的作品'"
+          />
+          <p th:if="${!format.onlinePreview()}">
+            此格式暂不支持在线预览。
+            <a
+              th:if="${canDownload}"
+              th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()},download=true)}"
+              >下载原文件</a
+            >
+          </p>
+        </div>
+
+        <div class="work-actions">
+          <p th:if="${phase == 'VOTING'}" th:text="'点赞截止 · ' + ${votingDeadline} + '（北京时间）'"></p>
+          <p th:if="${phase == 'VOTING' && voted != null}">你已为一份作品点赞。</p>
+          <p th:if="${phase == 'VOTING' && !loggedIn}">
+            <a th:href="@{/page/user/login(next=${loginNext})}">登录校园账号后点赞</a>
+          </p>
+          <p th:if="${phase == 'VOTING' && loggedIn && !canVote}">请使用学生账号点赞。</p>
+          <p th:if="${phase == 'RESULTS'}" th:text="${count} + ' 个赞'"></p>
+          <strong th:if="${voted == entry.club()}">你已点赞</strong>
+          <form
+            th:if="${phase == 'VOTING' && canVote && voted == null}"
+            action="/api/club-exhibition/vote"
+            method="post"
+            data-action
+            th:attr="data-confirm=${'确定为「' + entry.clubName() + '」点赞？每个学生账号只能为一份作品点赞，提交后不可更改。'}"
+          >
+            <input type="hidden" name="club" th:value="${entry.club()}" />
+            <button type="submit">点赞</button>
+          </form>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      // 进入详情页立即播放视频；浏览器不允许有声音自动播放时，自动静音后继续播放。
+      (() => {
+        const video = document.getElementById("work-video");
+        if (!video) return;
+        const start = () => {
+          video.muted = false;
+          const attempt = video.play();
+          if (attempt && attempt.catch) {
+            attempt.catch(() => {
+              video.muted = true;
+              video.play().catch(() => {});
+            });
+          }
+        };
+        if (video.readyState >= 2) start();
+        else video.addEventListener("loadeddata", start, { once: true });
+      })();
+    </script>
+  </body>
+</html>

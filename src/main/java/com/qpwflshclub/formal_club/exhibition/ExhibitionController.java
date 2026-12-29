@@ -201,6 +201,15 @@ public class ExhibitionController {
             )
             .toList();
         var account = user == null ? null : SchoolAccounts.key(user.getEmail());
+        Map<Integer, Club> clubInfo = new LinkedHashMap<>();
+        for (Entry entry : visible) {
+            if (!clubInfo.containsKey(entry.club())) {
+                clubInfo.put(entry.club(), clubs.findById(entry.club()).orElse(null));
+            }
+        }
+        model.addAttribute("people", accounts.directory());
+        model.addAttribute("clubInfo", clubInfo);
+        model.addAttribute("canDownload", staff(user));
         model.addAttribute("phase", phase.name());
         model.addAttribute("votingDeadline", CHINA_DATE_TIME.format(store.votingEnd));
         model.addAttribute("loggedIn", user != null);
@@ -400,6 +409,56 @@ public class ExhibitionController {
         return voteManagerKey;
     }
 
+    /** 作品详情：视频进入即播，PDF 直接内嵌显示，点赞就在这一页。 */
+    @GetMapping(PAGE + "/work/{id}")
+    public String work(
+        @PathVariable String id,
+        HttpServletRequest request,
+        HttpServletResponse response,
+        Model model
+    ) throws IOException {
+        response.setHeader("Cache-Control", "no-store");
+        if (!id.matches("[a-f0-9-]{36}")) throw SchoolAccounts.error(404, "作品不存在");
+        var phase = store.phaseAt(store.now());
+        var state = store.read();
+        var user = viewer(request);
+        boolean canDownload = staff(user);
+        var entry = state
+            .entries()
+            .values()
+            .stream()
+            .filter(item -> item.video().equals(id))
+            .findFirst()
+            .orElseThrow(() -> SchoolAccounts.error(404, "作品不存在"));
+        if (!canDownload && (!entry.approved() || !publicPhase(phase))) {
+            throw SchoolAccounts.error(404, "作品不存在");
+        }
+        var account = user == null ? null : SchoolAccounts.key(user.getEmail());
+        var directory = accounts.directory();
+        model.addAttribute("entry", entry);
+        model.addAttribute("format", entry.fileFormat());
+        model.addAttribute("club", clubs.findById(entry.club()).orElse(null));
+        model.addAttribute(
+            "submitter",
+            entry.submitter() == null ? null : directory.get(entry.submitter())
+        );
+        model.addAttribute("phase", phase.name());
+        model.addAttribute("votingDeadline", CHINA_DATE_TIME.format(store.votingEnd));
+        model.addAttribute("loggedIn", user != null);
+        model.addAttribute("canVote", student(user));
+        model.addAttribute("token", user == null ? "" : workspace.token(request));
+        model.addAttribute("loginNext", PAGE + "/work/" + entry.video());
+        model.addAttribute("voted", account == null ? null : state.votes().get(account));
+        model.addAttribute(
+            "count",
+            state.votes().values().stream().filter(clubId -> clubId == entry.club()).count()
+        );
+        model.addAttribute("canDownload", canDownload);
+        model.addAttribute("manageable", user == null ? List.<Club>of() : workspace.clubs(user));
+        model.addAttribute("fileUrl", PAGE + "/file/" + entry.video());
+        return "page/club-exhibition-work";
+    }
+
     @GetMapping({ PAGE + "/video/{id}", PAGE + "/file/{id}" })
     public ResponseEntity<Resource> video(
         @PathVariable String id,
@@ -452,6 +511,20 @@ public class ExhibitionController {
                     .build()
                     .toString()
             );
+        } else if (format.pdf()) {
+            response.header(
+                HttpHeaders.CONTENT_DISPOSITION,
+                ContentDisposition.inline()
+                    .filename(
+                        Objects.requireNonNullElse(
+                            entry.originalName(),
+                            "exhibition-" + id + ".pdf"
+                        ),
+                        StandardCharsets.UTF_8
+                    )
+                    .build()
+                    .toString()
+            );
         }
         return response
             .cacheControl(CacheControl.noStore())
@@ -498,6 +571,12 @@ public class ExhibitionController {
     private Path originalPath(String id, ExhibitionFile format) throws IOException {
         Path plain = store.file(id, format);
         if (Files.isRegularFile(plain)) return plain;
+        // 旧版还没有识别 PDF 时，原文件统一存成 <id>.bin；按内容识别后仍要能找到它。
+        for (ExhibitionFile legacy : ExhibitionFile.values()) {
+            if (legacy == format) continue;
+            Path candidate = store.file(id, legacy);
+            if (Files.isRegularFile(candidate)) return candidate;
+        }
         Path extracted = ExhibitionMedia.extractOriginal(
             store.originalZip(id),
             store.extracted(id, format)
@@ -507,13 +586,14 @@ public class ExhibitionController {
 
     /** 替换投稿时清掉旧稿的散文件、zip、预览和解压缓存。 */
     private void removeMedia(Entry entry) {
-        ExhibitionFile format = entry.fileFormat();
         String id = entry.video();
-        removeTemporary(store.file(id, format));
+        for (ExhibitionFile format : ExhibitionFile.values()) {
+            removeTemporary(store.file(id, format));
+            removeTemporary(store.extracted(id, format));
+            Path preview = store.preview(id, format);
+            if (preview != null) removeTemporary(preview);
+        }
         removeTemporary(store.originalZip(id));
-        Path preview = store.preview(id, format);
-        if (preview != null) removeTemporary(preview);
-        removeTemporary(store.extracted(id, format));
     }
 
     private static void removeTemporary(Path path) {

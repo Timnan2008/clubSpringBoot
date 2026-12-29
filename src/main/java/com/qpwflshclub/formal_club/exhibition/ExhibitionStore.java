@@ -79,6 +79,20 @@ public class ExhibitionStore {
                 originalName
             );
         }
+
+        Entry withFormat(ExhibitionFile value) {
+            return new Entry(
+                club,
+                clubName,
+                title,
+                description,
+                video,
+                approved,
+                value,
+                submitter,
+                originalName
+            );
+        }
     }
 
     // Keep the legacy phase field so existing submission state can still be read.
@@ -145,9 +159,27 @@ public class ExhibitionStore {
 
     public synchronized State read() throws IOException {
         Path path = root.resolve("exhibition.json");
-        return Files.exists(path)
+        State state = Files.exists(path)
             ? mapper.readValue(path.toFile(), State.class)
             : new State(Phase.SUBMISSION, new LinkedHashMap<>(), new LinkedHashMap<>(), List.of());
+        // 旧数据里 PDF 被记成 ORIGINAL，这里统一按原文件名认回 PDF 格式。
+        Map<Integer, Entry> entries = new LinkedHashMap<>();
+        boolean corrected = false;
+        for (var item : state.entries().entrySet()) {
+            Entry entry = item.getValue();
+            ExhibitionFile format = ExhibitionFile.correctLegacy(
+                entry.fileFormat(),
+                entry.originalName()
+            );
+            if (format != entry.fileFormat()) {
+                corrected = true;
+                entry = entry.withFormat(format);
+            }
+            entries.put(item.getKey(), entry);
+        }
+        return corrected
+            ? new State(state.phase(), entries, state.votes(), state.adjustments())
+            : state;
     }
 
     Path video(String id) {
