@@ -9,8 +9,8 @@
     <link rel="stylesheet" href="/javascript/darkveil/home.css?v=20260912-25" />
     <script defer src="/javascript/darkveil/home.js?v=20260912-25"></script>
     <link rel="stylesheet" href="/css/club-exhibition.css?v=20261229-1" />
-    <link rel="stylesheet" href="/css/exhibition-gallery.css?v=20261229-2" />
-    <script type="module" src="/javascript/club-exhibition.js?v=20261229-1"></script>
+    <link rel="stylesheet" href="/css/exhibition-gallery.css?v=20261230-1" />
+    <script type="module" src="/javascript/club-exhibition.js?v=20261230-1"></script>
     <title th:text="${entry.clubName()} + ' · 优秀社长评选'">作品 · 优秀社长评选</title>
   </head>
   <body>
@@ -81,7 +81,7 @@
 
         <div class="work-stage">
           <video
-            th:if="${format.video()}"
+            th:if="${previewMode == 'video'}"
             id="work-video"
             controls
             controlslist="nodownload"
@@ -91,20 +91,44 @@
             muted
             th:src="${fileUrl}"
           ></video>
+
+          <div
+            th:if="${previewMode == 'pages'}"
+            id="work-pages"
+            class="page-flip"
+            th:attr="data-total=${pageCount}"
+          >
+            <div class="page-flip__frame">
+              <img
+                id="work-page-image"
+                class="page-flip__image"
+                th:src="@{/page/club-exhibition/page/{id}/{p}(id=${entry.video()},p=1)}"
+                th:alt="${entry.clubName()} + ' 的作品预览'"
+              />
+            </div>
+            <div class="page-flip__bar">
+              <button type="button" id="work-page-prev" class="page-flip__btn">上一页</button>
+              <span id="work-page-counter" class="page-flip__counter"
+                th:text="'1 / ' + ${pageCount}">1 / 1</span
+              >
+              <button type="button" id="work-page-next" class="page-flip__btn">下一页</button>
+            </div>
+          </div>
+
           <iframe
-            th:if="${format.pdf()}"
+            th:if="${previewMode == 'pdf'}"
             id="work-pdf"
             class="work-pdf"
             th:src="${fileUrl + (canDownload ? '#view=FitH' : '#toolbar=0&navpanes=0&view=FitH')}"
             th:title="${entry.clubName()} + ' 的作品 PDF'"
           ></iframe>
           <img
-            th:if="${format.inlineImage()}"
+            th:if="${previewMode == 'image'}"
             class="work-picture"
             th:src="${fileUrl}"
             th:alt="${entry.clubName()} + ' 的作品'"
           />
-          <p th:if="${!format.onlinePreview()}">
+          <p th:if="${previewMode == 'none'}">
             此格式暂不支持在线预览。
             <a
               th:if="${canDownload}"

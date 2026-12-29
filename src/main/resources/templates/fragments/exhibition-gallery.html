@@ -38,7 +38,7 @@
         </h3>
       </div>
       <video
-        th:if="${entry.fileFormat().video()}"
+        th:if="${entry.fileFormat().video() or (entry.fileFormat().imovie() and videoPreviews != null and videoPreviews.contains(entry.video()))}"
         controls
         controlslist="nodownload"
         playsinline
@@ -57,13 +57,26 @@
         />
       </a>
       <a
-        th:if="${entry.fileFormat().pdf()}"
+        th:if="${entry.fileFormat().pagePreview()}"
         class="work-doc"
         th:href="@{/page/club-exhibition/work/{id}(id=${entry.video()})}"
       >
-        <span class="work-doc__tag">PDF</span>
-        <span>点击查看作品</span>
+        <img
+          th:if="${pageCounts != null and pageCounts.containsKey(entry.video()) and pageCounts.get(entry.video()) > 0}"
+          class="work-doc__thumb"
+          loading="lazy"
+          th:src="@{/page/club-exhibition/page/{id}/{p}(id=${entry.video()},p=1)}"
+          th:alt="${entry.clubName()} + ' 第 1 页预览'"
+        />
+        <span class="work-doc__tag" th:text="${entry.fileFormat().pdf() ? 'PDF' : 'PPT'}">PDF</span>
+        <span
+          th:text="${pageCounts != null and pageCounts.containsKey(entry.video()) and pageCounts.get(entry.video()) > 0 ? '第 1 页 · 点击翻页查看' : '点击查看作品'}"
+          >点击查看作品</span
+        >
       </a>
+      <p th:if="${entry.fileFormat().imovie() and (videoPreviews == null or !videoPreviews.contains(entry.video()))}">
+        iMovie 工程文件：暂未生成预览，请上传导出的 MP4。
+      </p>
       <p th:if="${!entry.fileFormat().onlinePreview()}">此格式暂不支持在线预览。</p>
       <p class="work-links" th:if="${canDownload}">
         <a
@@ -71,7 +84,10 @@
           download
           >下载原文件</a
         >
-        <span th:if="${entry.fileFormat().previewExtension() != null}">（页面中显示的是压缩预览）</span>
+        <span
+          th:if="${entry.fileFormat().previewExtension() != null or entry.fileFormat().pagePreview() or entry.fileFormat().imovie()}"
+          >（页面中显示的是压缩预览）</span
+        >
       </p>
       <p
         th:if="${phase == 'RESULTS'}"

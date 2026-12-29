@@ -9,8 +9,8 @@
     <link rel="stylesheet" href="/javascript/darkveil/home.css?v=20260912-25" />
     <script defer src="/javascript/darkveil/home.js?v=20260912-25"></script>
     <link rel="stylesheet" href="/css/club-exhibition.css?v=20261214-1" />
-    <link rel="stylesheet" href="/css/exhibition-gallery.css?v=20261229-2" />
-    <script type="module" src="/javascript/club-exhibition.js?v=20261208-2"></script>
+    <link rel="stylesheet" href="/css/exhibition-gallery.css?v=20261230-1" />
+    <script type="module" src="/javascript/club-exhibition.js?v=20261230-1"></script>
     <title>优秀社长评选 · 青浦世外社团</title>
   </head>
   <body>
@@ -66,11 +66,21 @@
 
       <section
         class="panel"
-        th:if="${phase == 'SUBMISSION' && !choices.isEmpty()}"
+        th:if="${!choices.isEmpty() && (phase == 'SUBMISSION' || mayReview)}"
         aria-labelledby="submission-title"
       >
-        <h2 id="submission-title">提交社团展示作品</h2>
-        <p>每个社团提交一份约 3 分钟的作品。重新提交会替换原稿并重新审核。</p>
+        <h2
+          id="submission-title"
+          th:text="${mayReview && phase != 'SUBMISSION' ? '管理员上传 / 替换作品' : '提交社团展示作品'}"
+        >
+          提交社团展示作品
+        </h2>
+        <p th:if="${mayReview && phase != 'SUBMISSION'}">
+          投稿已截止，但管理员 / 评奖管理员仍可上传或替换社团作品；上传后会直接发布，替换已有作品时原来的点赞会保留。
+        </p>
+        <p th:if="${phase == 'SUBMISSION'}">
+          每个社团提交一份约 3 分钟的作品。重新提交会替换原稿并重新审核（管理员上传会直接发布）。
+        </p>
         <form
           action="/api/club-exhibition/submission"
           method="post"
@@ -95,7 +105,7 @@
               <strong>选择作品文件</strong>
               <input name="file" type="file" required />
               <small
-                >支持任意文件格式。图片、视频会自动生成压缩预览，PDF 可在线查看；原文件仅供教师和管理员下载。</small
+                >支持任意文件格式。图片、视频会自动生成压缩预览；PDF、PPT 会转成逐页图片在线翻看；原文件仅供教师和管理员下载。</small
               >
             </label>
           </fieldset>
@@ -154,6 +164,18 @@
             <a th:if="${canDownload}"
                th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()},download=true)}">下载作品</a>
             <span th:text="${entry.approved() ? ' · 审核通过' : ' · 待审核'}"></span>
+            <form
+              class="withdraw"
+              th:if="${mayReview}"
+              action="/api/club-exhibition/manage/withdraw"
+              method="post"
+              data-action
+              th:attr="data-confirm=${'撤销「' + entry.clubName() + '」的投稿？作品文件、逐页预览和该作品获得的点赞会一并删除，且无法恢复。'}"
+            >
+              <input type="hidden" name="club" th:value="${entry.club()}" />
+              <input type="hidden" name="video" th:value="${entry.video()}" />
+              <button type="submit">撤销投稿</button>
+            </form>
             <form
               class="review"
               th:if="${mayReview && phase != 'VOTING' && phase != 'RESULTS'}"

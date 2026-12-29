@@ -244,7 +244,7 @@ class ExhibitionTest {
             .andExpect(status().isOk())
             .andExpect(header().string("Content-Disposition", containsString("attachment")));
         var original = new Entry(3, "格式测试社团", "", "", UUID.randomUUID().toString(),
-            false, ExhibitionFile.ORIGINAL, null, "original.pptx");
+            false, ExhibitionFile.ORIGINAL, null, "original.exe");
         store.submit(original, time, true);
         Files.writeString(store.file(original.video(), original.fileFormat()), "original fixture");
         store.review(3, original.video(), true);
@@ -752,6 +752,163 @@ class ExhibitionTest {
         mvc.perform(get(page + "/work/" + pdfId).session(studentSession))
             .andExpect(content().string(containsString("你已点赞")))
             .andExpect(content().string(not(containsString(">点赞</button>"))));
+    }
+
+    @Test
+    void pdfPagesCanBeFlippedAndAdminCanWithdrawSubmission() throws Exception {
+        var store = store();
+        var admin = new Admin();
+        admin.setEmail("admin@example.test");
+        admin.setUsername("管理员");
+        var student = new User();
+        student.setEmail("student@example.test");
+        student.setUsername("测试同学");
+        var users = mock(IUserService.class);
+        when(users.findByEmail(admin.getEmail())).thenReturn(admin);
+        when(users.findByEmail(student.getEmail())).thenReturn(student);
+        var accounts = spy(new SchoolAccounts(users, null, null, null, null));
+        var studentKey = SchoolAccounts.key(student.getEmail());
+        doReturn(student).when(accounts).find(studentKey);
+        doReturn(Map.of(studentKey, new SchoolAccounts.Account(studentKey, "测试同学", "", "student")))
+            .when(accounts).directory();
+        var profiles = new AccountProfiles(directory.resolve("profiles.json").toString());
+        var workspace = spy(new WorkspaceAccess(users, null));
+        var club = new Club();
+        club.setId(1);
+        club.setClubName("社团一");
+        doReturn(List.of(club)).when(workspace).clubs(admin);
+        doReturn(List.of()).when(workspace).clubs(student);
+        var clubs = mock(ClubRepository.class);
+        when(clubs.findById(1)).thenReturn(Optional.of(club));
+        when(clubs.findAll()).thenReturn(List.of(club));
+        var templates = new ClassLoaderTemplateResolver();
+        templates.setPrefix("templates/");
+        templates.setSuffix(".html");
+        templates.setTemplateMode("HTML");
+        templates.setCharacterEncoding("UTF-8");
+        var engine = new SpringTemplateEngine();
+        engine.setTemplateResolver(templates);
+        var views = new ThymeleafViewResolver();
+        views.setTemplateEngine(engine);
+        views.setCharacterEncoding("UTF-8");
+        var mvc = MockMvcBuilders.standaloneSetup(
+            new ExhibitionController(store, accounts, workspace, clubs, profiles, "manager-key")
+        )
+            .setViewResolvers(views)
+            .build();
+        var page = "/page/club-exhibition";
+
+        var pdfId = UUID.randomUUID().toString();
+        var pdfEntry = new Entry(1, "社团一", "", "", pdfId, false, ExhibitionFile.PDF, studentKey, "展板.pdf");
+        store.submit(pdfEntry, time, true);
+        try (var document = new org.apache.pdfbox.pdmodel.PDDocument()) {
+            document.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            document.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            document.save(store.file(pdfId, ExhibitionFile.PDF).toFile());
+        }
+        store.review(1, pdfId, true);
+        time = VOTING_START;
+
+        // 第一页请求时补生成两页预览（旧作品也能用）
+        mvc.perform(get(page + "/page/" + pdfId + "/1"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Type", "image/jpeg"));
+        assertEquals(2, store.previewPageCount(pdfId));
+        mvc.perform(get(page + "/page/" + pdfId + "/2")).andExpect(status().isOk());
+        mvc.perform(get(page + "/page/" + pdfId + "/3")).andExpect(status().isNotFound());
+        var studentSession = session(student.getEmail());
+        mvc.perform(get(page + "/work/" + pdfId).session(studentSession))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString("id=\"work-pages\"")))
+            .andExpect(content().string(containsString("data-total=\"2\"")))
+            .andExpect(content().string(containsString(page + "/page/" + pdfId + "/1")))
+            .andExpect(content().string(not(containsString("id=\"work-pdf\""))));
+        mvc.perform(get(page + "/home"))
+            .andExpect(content().string(containsString("work-doc__thumb")));
+
+        // 管理区有撤销按钮和上传入口，学生看不到
+        mvc.perform(get(page).session(session(admin.getEmail())))
+            .andExpect(content().string(containsString("撤销投稿")))
+            .andExpect(content().string(containsString("data-upload")));
+        mvc.perform(get(page).session(studentSession))
+            .andExpect(content().string(not(containsString("撤销投稿"))))
+            .andExpect(content().string(not(containsString("data-upload"))));
+
+        store.vote(studentKey, 1);
+        assertTrue(store.read().votes().containsKey(studentKey));
+        var zip = store.originalZip(pdfId);
+        Files.writeString(zip, "zip");
+        mvc.perform(
+            post("/api/club-exhibition/manage/withdraw")
+                .session(studentSession)
+                .header("X-Workspace-Token", "test")
+                .param("club", "1")
+                .param("video", pdfId)
+        ).andExpect(status().isForbidden());
+        mvc.perform(
+            post("/api/club-exhibition/manage/withdraw")
+                .session(session(admin.getEmail()))
+                .header("X-Workspace-Token", "test")
+                .param("club", "1")
+                .param("video", pdfId)
+        ).andExpect(status().isOk());
+        assertFalse(store.read().entries().containsKey(1));
+        assertTrue(store.read().votes().isEmpty());
+        assertFalse(Files.exists(zip));
+        assertFalse(Files.exists(store.previewPagesDir(pdfId)));
+        mvc.perform(get(page + "/page/" + pdfId + "/1")).andExpect(status().isNotFound());
+
+        // 投稿截止后：管理员仍可上传（直接发布），学生不行
+        var mp4Head = new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'};
+        mvc.perform(
+            post("/api/club-exhibition/submission")
+                .session(session(admin.getEmail()))
+                .header("X-Workspace-Token", "test")
+                .header("X-Exhibition-Filename", "admin-upload.mp4")
+                .param("club", "1")
+                .contentType("application/octet-stream")
+                .content(mp4Head)
+        )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("APPROVED"));
+        var uploaded = store.read().entries().get(1);
+        assertNotNull(uploaded);
+        assertTrue(uploaded.approved());
+        mvc.perform(
+            post("/api/club-exhibition/submission")
+                .session(studentSession)
+                .header("X-Workspace-Token", "test")
+                .header("X-Exhibition-Filename", "student-upload.mp4")
+                .param("club", "1")
+                .contentType("application/octet-stream")
+                .content(mp4Head)
+        ).andExpect(status().isConflict());
+    }
+
+    @Test
+    void slidesAndIMovieAreRecognizedAndIMoviePreviewIsExtracted() throws Exception {
+        var upload = directory.resolve("upload");
+        Files.writeString(upload, "anything");
+        assertEquals(ExhibitionFile.SLIDES, ExhibitionFile.detect(upload, "展示.pptx"));
+        assertEquals(ExhibitionFile.PPT, ExhibitionFile.detect(upload, "旧版.ppt"));
+        assertEquals(ExhibitionFile.IMOVIE, ExhibitionFile.detect(upload, "参选视频.iMovieMobile"));
+        assertEquals("mp4", ExhibitionFile.IMOVIE.previewExtension());
+        assertTrue(ExhibitionFile.IMOVIE.onlinePreview());
+
+        var zip = directory.resolve("project.iMovieMobile");
+        byte[] small = new byte[] { 1, 2, 3 };
+        byte[] big = new byte[] { 4, 5, 6, 7, 8 };
+        try (var out = new java.util.zip.ZipOutputStream(Files.newOutputStream(zip))) {
+            out.putNextEntry(new java.util.zip.ZipEntry("Assets/small.mp4"));
+            out.write(small);
+            out.closeEntry();
+            out.putNextEntry(new java.util.zip.ZipEntry("Assets/big.mp4"));
+            out.write(big);
+            out.closeEntry();
+        }
+        var target = directory.resolve("preview.mp4");
+        assertTrue(ExhibitionMedia.writeIMoviePreview(zip, target, ""));
+        assertArrayEquals(big, Files.readAllBytes(target));
     }
 
     private ExhibitionStore store() {

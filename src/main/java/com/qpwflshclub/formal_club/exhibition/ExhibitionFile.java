@@ -18,6 +18,8 @@ public enum ExhibitionFile {
         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         true
     ),
+    PPT("ppt", "application/vnd.ms-powerpoint", true),
+    IMOVIE("imoviemobile", "application/octet-stream", true),
     ORIGINAL("bin", "application/octet-stream", true);
 
     final String extension;
@@ -30,8 +32,19 @@ public enum ExhibitionFile {
         this.attachment = attachment;
     }
 
+    /** 是否有详情页/在线预览入口（ORIGINAL 只能下载原文件）。 */
     public boolean onlinePreview() {
-        return !attachment;
+        return this != ORIGINAL;
+    }
+
+    /** PDF / PPT 这类可以渲染成逐页图片的文档。 */
+    public boolean pagePreview() {
+        return this == PDF || this == SLIDES || this == PPT;
+    }
+
+    /** iMovie 工程包：本质是 zip，里面带着视频素材；预览时抽出里面最大的视频再压缩。 */
+    public boolean imovie() {
+        return this == IMOVIE;
     }
 
     public boolean inlineImage() {
@@ -57,6 +70,9 @@ public enum ExhibitionFile {
         if (lower.endsWith(".pdf")) return PDF;
         if (lower.endsWith(".mov")) return MOV;
         if (lower.endsWith(".mp4") || lower.endsWith(".m4v")) return VIDEO;
+        if (lower.endsWith(".pptx") || lower.endsWith(".pptm")) return SLIDES;
+        if (lower.endsWith(".ppt")) return PPT;
+        if (lower.endsWith(".imoviemobile")) return IMOVIE;
         return format;
     }
 
@@ -70,10 +86,10 @@ public enum ExhibitionFile {
         return this == VIDEO || this == MOV;
     }
 
-    /** 预览文件扩展名；没有预览的格式返回 null。 */
+    /** 预览文件扩展名；没有预览的格式返回 null。逐页图片预览走 previewPage 目录，不在这里。 */
     public String previewExtension() {
         if (previewImage()) return "jpg";
-        if (previewVideo()) return "mp4";
+        if (previewVideo() || imovie()) return "mp4";
         return null;
     }
 
@@ -105,6 +121,9 @@ public enum ExhibitionFile {
         if (signature.startsWith("25504446")) {
             return PDF;
         }
+        if (lower.endsWith(".pptx") || lower.endsWith(".pptm")) return SLIDES;
+        if (lower.endsWith(".ppt")) return PPT;
+        if (lower.endsWith(".imoviemobile")) return IMOVIE;
         return ORIGINAL;
     }
 }

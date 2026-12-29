@@ -84,6 +84,7 @@ a.work-avatar:hover { border-color: var(--accent); }
 }
 .exhibition-gallery .work-doc:hover { border-color: var(--accent); }
 .exhibition-gallery .work-doc__tag {
+  flex: 0 0 auto;
   padding: 0.15rem 0.5rem;
   border-radius: 0.3rem;
   background: #f1e4ff;
@@ -91,6 +92,7 @@ a.work-avatar:hover { border-color: var(--accent); }
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.05em;
+  white-space: nowrap;
 }
 
 /* 作品详情 */
@@ -136,6 +138,57 @@ a.work-avatar:hover { border-color: var(--accent); }
   height: min(75vh, 52rem);
   border: 0;
   border-radius: 0.5rem;
+  background: #fff;
+}
+/* PDF / PPT 逐页预览：一页一张图，按钮或方向键翻页 */
+.page-flip { display: grid; gap: 0.85rem; justify-items: center; }
+.page-flip__frame {
+  box-sizing: border-box;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-height: 78vh;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background: #0b0714;
+  overflow: hidden;
+}
+.page-flip__image {
+  display: block;
+  max-width: 100%;
+  max-height: calc(78vh - 1.5rem);
+  object-fit: contain;
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+.page-flip__bar { display: flex; align-items: center; gap: 1rem; }
+.page-flip__btn {
+  padding: 0.6rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: #2a1c3d;
+  color: #f3e9ff;
+  font: inherit;
+  cursor: pointer;
+}
+.page-flip__btn:hover:not(:disabled) { border-color: var(--accent); }
+.page-flip__btn:disabled { opacity: 0.45; cursor: default; }
+.page-flip__counter {
+  min-width: 5rem;
+  text-align: center;
+  color: #d9c6ee;
+  font-variant-numeric: tabular-nums;
+}
+.exhibition-gallery .work-doc__thumb {
+  flex: 0 0 auto;
+  width: 4.5rem;
+  height: 3.2rem;
+  object-fit: cover;
+  border-radius: 0.35rem;
+  border: 1px solid var(--line);
   background: #fff;
 }
 .work-actions { display: grid; gap: 0.6rem; justify-items: start; }

@@ -22,14 +22,18 @@ python3 deploy/deploy-main.py --host root@your-server --identity /path/to/privat
 投稿在保存时会把原始文件压成 `$id.zip` 存起来，同时生成一份轻量预览：
 
 - 图片（jpg/png）：等比缩到最长边 1440 px 的 JPEG 预览；
-- 视频（mp4）：服务器装了 ffmpeg 时转成 1280 宽的低码率 MP4，没有 ffmpeg 时回退到原视频；
-- PDF：按 `%PDF-` 文件头识别，原文件直接内嵌在线查看；
-- 其余格式（pptx、exe、iMovie 工程等）：只压缩存储，不生成预览。
+- 视频（mp4/mov）：服务器装了 ffmpeg 时转成 1280 宽的低码率 MP4，没有 ffmpeg 时回退到原视频；
+- PDF：用 PDFBox 渲染成逐页 JPEG（`<id>-pages/1.jpg`……，最多 30 页），详情页像翻照片一样一页一页切换（按钮/方向键/点图翻页）；
+- PPT/PPTX：需要服务器能调用 LibreOffice（`soffice --headless --convert-to pdf`）；在 Windows 上本机装了 PowerPoint 时也会自动走 PowerPoint COM。转成 PDF 后再逐页渲染成图片。服务器没有转换工具时仍可正常提交，只是详情页显示暂不支持在线预览；
+- iMovie 工程（.iMovieMobile，本质是 zip）：抽出里面最大的视频素材生成视频预览（有 ffmpeg 时压缩，没有 ffmpeg 且素材是 MP4 时直接使用）；
+- 其余格式（exe 等）：只压缩存储，不生成预览。
 
-作品卡片点社团名进入 `/page/club-exhibition/work/{id}`：视频进入即播放（有声自动播放被浏览器拦截时自动静音播放），PDF 直接内嵌显示，点赞按钮就在详情页；点社团头像进入社团主页（可给社团点赞）。
+作品卡片点社团名进入 `/page/club-exhibition/work/{id}`：视频进入即播放（有声自动播放被浏览器拦截时自动静音播放），PDF/PPT 显示逐页预览，点赞按钮就在详情页；点社团头像进入社团主页（可给社团点赞）。
 
 页面里展示的是压缩预览；点「下载原文件」时才从 zip 里单独解压那一份，缓存到展览目录下的 extracted/。
 在服务器上配置 ffmpeg 的命令或路径：环境变量 CLUB_EXHIBITION_FFMPEG（或 spring 配置 club.exhibition-ffmpeg），例如 /usr/bin/ffmpeg。
+PPT 预览需要配置 LibreOffice：环境变量 CLUB_EXHIBITION_SOFFICE（或 spring 配置 club.exhibition-soffice），例如 /usr/bin/soffice；Debian/Ubuntu 可安装 `libreoffice-impress`（连同无头依赖）。PDF 预览不依赖外部程序。
+管理员/评奖管理员可在管理区点「撤销投稿」删除某社团的作品（同时删除压缩包、预览、逐页图片和该作品的点赞）；管理员/评奖管理员也可以在投稿截止后的投票、结果阶段上传或替换社团作品，上传后直接发布（替换已有作品时保留该社团原有的点赞）。
 
 ### 桌面客户端安装包
 

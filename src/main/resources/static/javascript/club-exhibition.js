@@ -195,7 +195,7 @@ if (submissionForm) {
       const ok = request.status >= 200 && request.status < 300 && String(body.ok) !== "false";
       if (ok) {
         setProgress(100);
-        status.textContent = "作品已提交，等待审核。";
+        status.textContent = body.message || "作品已提交，等待审核。";
         status.dataset.state = "pending";
         // 成功后才刷新：让「投稿记录」里立刻出现这条待审核记录。
         window.setTimeout(() => window.location.reload(), 900);
@@ -241,3 +241,34 @@ if (submissionForm) {
 
   showFile();
 }
+
+/* ---------- PDF / PPT 逐页预览 ---------- */
+(() => {
+  const viewer = document.getElementById("work-pages");
+  if (!viewer) return;
+  const image = viewer.querySelector("#work-page-image");
+  const prev = viewer.querySelector("#work-page-prev");
+  const next = viewer.querySelector("#work-page-next");
+  const counter = viewer.querySelector("#work-page-counter");
+  if (!image || !prev || !next || !counter) return;
+  const total = Math.max(1, Number(viewer.dataset.total) || 1);
+  let page = 1;
+  const base = image.src.slice(0, image.src.lastIndexOf("/") + 1);
+  const show = (target) => {
+    const nextPage = Math.max(1, Math.min(total, target));
+    page = nextPage;
+    image.src = base + page;
+    image.alt = `作品预览 · 第 ${page} 页`;
+    counter.textContent = `${page} / ${total}`;
+    prev.disabled = page <= 1;
+    next.disabled = page >= total;
+  };
+  prev.addEventListener("click", () => show(page - 1));
+  next.addEventListener("click", () => show(page + 1));
+  image.addEventListener("click", () => show(page >= total ? 1 : page + 1));
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowLeft") show(page - 1);
+    else if (event.key === "ArrowRight") show(page + 1);
+  });
+  show(1);
+})();

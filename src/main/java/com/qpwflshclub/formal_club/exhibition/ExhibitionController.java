@@ -65,6 +65,10 @@ public class ExhibitionController {
     @Value("${club.exhibition-ffmpeg:}")
     private String ffmpeg = "";
 
+    /** 服务器上的 LibreOffice(soffice) 路径/命令；留空时尝试 PATH 里的 soffice / 本机 PowerPoint。 */
+    @Value("${club.exhibition-soffice:}")
+    private String soffice = "";
+
     public record SubmissionChoice(int id, String clubName) {}
 
     public record Voter(String key, String name, String studentNumber) {}
@@ -105,10 +109,12 @@ public class ExhibitionController {
         var user = viewer(request);
         boolean manager = managesVotes(user);
         boolean admin = user instanceof Admin;
+        boolean mayReview = admin || manager;
         boolean canDownload = staff(user);
         var manageable = user == null ? List.<Club>of() : workspace.clubs(user);
         var account = user == null ? null : SchoolAccounts.key(user.getEmail());
-        var choices = user != null && phase == Phase.SUBMISSION
+        // 管理员/评奖管理员无论什么阶段都能上传（也可替换已有作品）。
+        var choices = user != null && (phase == Phase.SUBMISSION || mayReview)
             ? submissionChoices()
             : List.<SubmissionChoice>of();
         var ownEntries =
@@ -131,7 +137,7 @@ public class ExhibitionController {
         model.addAttribute("staff", canDownload || manager);
         model.addAttribute("canDownload", canDownload);
         model.addAttribute("manager", manager);
-        model.addAttribute("mayReview", admin || manager);
+        model.addAttribute("mayReview", mayReview);
         if (manager) model.addAttribute("votersByClub", votersByClub(state));
         model.addAttribute("manageable", manageable);
         model.addAttribute("choices", choices);
@@ -218,6 +224,18 @@ public class ExhibitionController {
         model.addAttribute("loginNext", loginNext);
         model.addAttribute("visible", visible);
         model.addAttribute("counts", counts);
+        Map<String, Integer> pageCounts = new HashMap<>();
+        Set<String> videoPreviews = new HashSet<>();
+        for (Entry entry : visible) {
+            if (entry.fileFormat().pagePreview()) {
+                pageCounts.put(entry.video(), store.previewPageCount(entry.video()));
+            }
+            if (entry.fileFormat().imovie() && store.hasVideoPreview(entry.video(), entry.fileFormat())) {
+                videoPreviews.add(entry.video());
+            }
+        }
+        model.addAttribute("pageCounts", pageCounts);
+        model.addAttribute("videoPreviews", videoPreviews);
         model.addAttribute("voted", account == null ? null : state.votes().get(account));
     }
 
@@ -264,7 +282,8 @@ public class ExhibitionController {
         Instant receivedAt = store.now();
         var user = accounts.current(request);
         workspace.mutation(request);
-        store.requireSubmissionAt(receivedAt);
+        // 管理员/评奖管理员可以随时上传（包括投稿截止后的投票阶段），且上传后直接发布。
+        boolean trusted = user instanceof Admin || managesVotes(user);
         var exhibitionChoice = EXHIBITION_ONLY_CHOICES.stream()
             .filter(choice -> choice.id() == club)
             .findFirst();
@@ -274,8 +293,8 @@ public class ExhibitionController {
                 .getClubName()
         );
         boolean canManageClub = exhibitionChoice.isPresent()
-            ? user instanceof Admin || managesVotes(user)
-            : canManage(workspace.clubs(user), club);
+            ? trusted
+            : trusted || canManage(workspace.clubs(user), club);
         String name = cleanFilename(filename);
         String id = UUID.randomUUID().toString();
         Path input = store.stagingFile();
@@ -293,6 +312,8 @@ public class ExhibitionController {
                         ExhibitionMedia.writeImagePreview(input, previewPath);
                     } else if (format.previewVideo()) {
                         ExhibitionMedia.writeVideoPreview(input, previewPath, ffmpeg);
+                    } else if (format.imovie()) {
+                        ExhibitionMedia.writeIMoviePreview(input, previewPath, ffmpeg);
                     }
                     if (
                         Files.isRegularFile(previewPath) && Files.size(previewPath) > 0
@@ -308,6 +329,8 @@ public class ExhibitionController {
                     ExhibitionMedia.deleteQuietly(previewPath);
                 }
             }
+            // PDF / PPT 生成逐页图片，网页里像翻照片一样看。
+            if (format.pagePreview()) generatePages(input, format, id);
             // 原始文件压缩成 zip 存起来（有人要原文件时再单独解压）。
             ExhibitionMedia.compressOriginal(input, zip, id + "." + format.extension);
             var previous = store.submit(
@@ -317,13 +340,14 @@ public class ExhibitionController {
                     "",
                     "",
                     id,
-                    false,
+                    trusted,
                     format,
                     SchoolAccounts.key(user.getEmail()),
                     name
                 ),
                 receivedAt,
-                canManageClub
+                canManageClub,
+                trusted
             );
             saved = true;
             if (previous != null) removeMedia(previous);
@@ -332,15 +356,16 @@ public class ExhibitionController {
             if (!saved) {
                 if (zip != null) removeTemporary(zip);
                 if (preview != null) removeTemporary(preview);
+                ExhibitionMedia.deleteTreeQuietly(store.previewPagesDir(id));
             }
         }
         return Map.of(
             "ok",
             "true",
             "status",
-            "PENDING",
+            trusted ? "APPROVED" : "PENDING",
             "message",
-            "作品已提交，等待审核",
+            trusted ? "作品已上传并直接发布" : "作品已提交，等待审核",
             "file",
             name,
             "club",
@@ -368,6 +393,19 @@ public class ExhibitionController {
         requireReviewer(request);
         store.review(club, video, approve);
         return Map.of("ok", "true", "message", approve ? "已审核通过" : "已撤回通过");
+    }
+
+    @PostMapping(API + "/manage/withdraw")
+    @ResponseBody
+    public Map<String, String> withdraw(
+        @RequestParam int club,
+        @RequestParam String video,
+        HttpServletRequest request
+    ) throws IOException {
+        requireReviewer(request);
+        Entry removed = store.withdraw(club, video);
+        removeMedia(removed);
+        return Map.of("ok", "true", "message", "已撤销该社团的投稿");
     }
 
     @PostMapping(API + "/vote")
@@ -456,6 +494,10 @@ public class ExhibitionController {
         model.addAttribute("canDownload", canDownload);
         model.addAttribute("manageable", user == null ? List.<Club>of() : workspace.clubs(user));
         model.addAttribute("fileUrl", PAGE + "/file/" + entry.video());
+        int pageCount = entry.fileFormat().pagePreview() ? ensurePagePreviews(entry) : 0;
+        ensureMoviePreview(entry);
+        model.addAttribute("pageCount", pageCount);
+        model.addAttribute("previewMode", previewMode(entry));
         return "page/club-exhibition-work";
     }
 
@@ -479,11 +521,7 @@ public class ExhibitionController {
             throw SchoolAccounts.error(404, "作品不存在");
         }
         ExhibitionFile format = entry.fileFormat();
-        // 普通访客仅允许在线预览，原文件下载（包括非预览格式）仅限教师/管理员。
-        if (!staff && (download || format.attachment)) {
-            throw SchoolAccounts.error(403, "仅教师或管理员可下载原文件");
-        }
-        // 在线看默认给压缩预览；点“下载原文件”时才从 zip 里单独解压那一份原文件。
+        // 在线看优先给压缩预览（含 iMovie 工程抽出的片段）；点“下载原文件”时才动原始文件。
         if (!download && format.previewExtension() != null) {
             Path preview = store.preview(id, format);
             if (preview != null && Files.isRegularFile(preview)) {
@@ -495,6 +533,10 @@ public class ExhibitionController {
                     .header("X-Content-Type-Options", "nosniff")
                     .body(new FileSystemResource(preview));
             }
+        }
+        // 普通访客仅允许在线预览，原文件下载（包括非预览格式）仅限教师/管理员。
+        if (!staff && (download || format.attachment)) {
+            throw SchoolAccounts.error(403, "仅教师或管理员可下载原文件");
         }
         Path path = originalPath(id, format);
         if (path == null) throw SchoolAccounts.error(404, "作品不存在");
@@ -536,6 +578,40 @@ public class ExhibitionController {
             .body(new FileSystemResource(path));
     }
 
+    /** 逐页预览：PDF / PPT 的第 page 页（从 1 开始）JPEG。 */
+    @GetMapping(PAGE + "/page/{id}/{page}")
+    public ResponseEntity<Resource> pageImage(
+        @PathVariable String id,
+        @PathVariable int page,
+        HttpServletRequest request
+    ) throws IOException {
+        if (!id.matches("[a-f0-9-]{36}")) throw SchoolAccounts.error(404, "作品不存在");
+        var state = store.read();
+        var entry = state
+            .entries()
+            .values()
+            .stream()
+            .filter(item -> item.video().equals(id))
+            .findFirst()
+            .orElseThrow(() -> SchoolAccounts.error(404, "作品不存在"));
+        boolean staff = staff(viewer(request));
+        if (!staff && (!entry.approved() || !publicPhase(store.phaseAt(store.now())))) {
+            throw SchoolAccounts.error(404, "作品不存在");
+        }
+        if (!entry.fileFormat().pagePreview()) throw SchoolAccounts.error(404, "作品不存在");
+        ensurePagePreviews(entry);
+        Path pageFile = store.previewPage(id, page);
+        if (page < 1 || !Files.isRegularFile(pageFile)) {
+            throw SchoolAccounts.error(404, "预览不存在");
+        }
+        return ResponseEntity
+            .ok()
+            .contentType(MediaType.IMAGE_JPEG)
+            .cacheControl(CacheControl.noStore())
+            .header("X-Content-Type-Options", "nosniff")
+            .body(new FileSystemResource(pageFile));
+    }
+
     private static boolean canManage(List<Club> manageable, int club) {
         return manageable.stream().anyMatch(item -> item.getId() == club);
     }
@@ -571,15 +647,82 @@ public class ExhibitionController {
         return user instanceof User || user instanceof ClubPresident;
     }
 
+    /** 生成 PDF/PPT 的逐页预览图；失败只记日志并返回 0，不影响上传。 */
+    private int generatePages(Path source, ExhibitionFile format, String id) {
+        Path dir = store.previewPagesDir(id);
+        try {
+            if (format.pdf()) {
+                return ExhibitionMedia.writePdfPages(
+                    source, dir, ExhibitionMedia.PAGE_MAX_PAGES, ExhibitionMedia.PAGE_DPI
+                );
+            }
+            return ExhibitionMedia.writeSlidesPages(source, format.extension, dir, soffice);
+        } catch (Exception e) {
+            LoggerFactory.getLogger(ExhibitionController.class).warn(
+                "作品逐页预览生成失败 {}: {}", id, e.toString()
+            );
+            ExhibitionMedia.deleteTreeQuietly(dir);
+            return 0;
+        }
+    }
+
+    /** 旧作品（或上传时生成失败的作品）第一次打开时补生成逐页预览。 */
+    private int ensurePagePreviews(Entry entry) {
+        int count = store.previewPageCount(entry.video());
+        if (count > 0) return count;
+        ExhibitionFile format = entry.fileFormat();
+        if (!format.pagePreview()) return 0;
+        try {
+            Path source = originalPath(entry.video(), format);
+            if (source == null) return 0;
+            return generatePages(source, format, entry.video());
+        } catch (Exception e) {
+            LoggerFactory.getLogger(ExhibitionController.class).warn(
+                "作品逐页预览补生成失败 {}: {}", entry.video(), e.toString()
+            );
+            return 0;
+        }
+    }
+
+    /** 旧作品（或上传时没生成成功的 iMovie 工程）第一次打开时补抽视频预览。 */
+    private void ensureMoviePreview(Entry entry) {
+        if (!entry.fileFormat().imovie()) return;
+        if (store.hasVideoPreview(entry.video(), entry.fileFormat())) return;
+        try {
+            Path source = originalPath(entry.video(), entry.fileFormat());
+            if (source == null) return;
+            Path target = store.preview(entry.video(), entry.fileFormat());
+            if (target == null) return;
+            ExhibitionMedia.writeIMoviePreview(source, target, ffmpeg);
+        } catch (Exception e) {
+            LoggerFactory.getLogger(ExhibitionController.class).warn(
+                "iMovie 预览补生成失败 {}: {}", entry.video(), e.toString()
+            );
+        }
+    }
+
+    /** 详情页该用哪种预览：video / image / pages / pdf（iframe 兜底）/ none。 */
+    private String previewMode(Entry entry) {
+        ExhibitionFile format = entry.fileFormat();
+        if (format.video()) return "video";
+        if (format.inlineImage()) return "image";
+        if (format.imovie()) {
+            return store.hasVideoPreview(entry.video(), format) ? "video" : "none";
+        }
+        if (format.pagePreview()) {
+            if (store.previewPageCount(entry.video()) > 0) return "pages";
+            return format.pdf() ? "pdf" : "none";
+        }
+        return "none";
+    }
+
     /** 原始文件：优先旧版散文件，其次从 zip 里单独解压缓存。 */
     private Path originalPath(String id, ExhibitionFile format) throws IOException {
         Path plain = store.file(id, format);
         if (Files.isRegularFile(plain)) return plain;
-        // 旧版 PDF/MOV 识别成 ORIGINAL，散文件仍保存在 <id>.bin。
-        if (format.pdf() || format.video()) {
-            Path legacy = store.file(id, ExhibitionFile.ORIGINAL);
-            if (Files.isRegularFile(legacy)) return legacy;
-        }
+        // 旧版把 PDF/MOV/PPTX 等识别成 ORIGINAL，散文件仍保存在 <id>.bin。
+        Path legacy = store.file(id, ExhibitionFile.ORIGINAL);
+        if (Files.isRegularFile(legacy)) return legacy;
         Path extracted = ExhibitionMedia.extractOriginal(
             store.originalZip(id),
             store.extracted(id, format)
@@ -597,6 +740,7 @@ public class ExhibitionController {
             if (preview != null) removeTemporary(preview);
         }
         removeTemporary(store.originalZip(id));
+        ExhibitionMedia.deleteTreeQuietly(store.previewPagesDir(id));
     }
 
     private static void removeTemporary(Path path) {

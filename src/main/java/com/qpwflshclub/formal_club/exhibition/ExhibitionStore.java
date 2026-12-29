@@ -201,6 +201,36 @@ public class ExhibitionStore {
         return ext == null ? null : root.resolve(id + "-preview." + ext);
     }
 
+    /** PDF / PPT 的逐页预览图片目录，里面是 1.jpg、2.jpg…… */
+    Path previewPagesDir(String id) {
+        return root.resolve(id + "-pages");
+    }
+
+    /** 第 page 页（从 1 开始）的预览图片。 */
+    Path previewPage(String id, int page) {
+        return previewPagesDir(id).resolve(page + ".jpg");
+    }
+
+    /** 已经生成好的预览页数；目录不存在时返回 0。 */
+    int previewPageCount(String id) {
+        Path dir = previewPagesDir(id);
+        if (!Files.isDirectory(dir)) return 0;
+        try (var files = Files.list(dir)) {
+            return (int) files.filter(Files::isRegularFile)
+                .map(p -> p.getFileName().toString())
+                .filter(name -> name.matches("\\d+\\.jpg"))
+                .count();
+        } catch (IOException e) {
+            return 0;
+        }
+    }
+
+    /** 视频预览（含 iMovie 工程抽出的片段）是否存在。 */
+    boolean hasVideoPreview(String id, ExhibitionFile format) {
+        Path preview = preview(id, format);
+        return preview != null && Files.isRegularFile(preview) && preview.toFile().length() > 0;
+    }
+
     /** 有人请求原始文件时，从压缩包里单独解压出来的缓存位置。 */
     Path extracted(String id, ExhibitionFile format) {
         return root.resolve("extracted").resolve(id + "." + format.extension);
@@ -218,9 +248,21 @@ public class ExhibitionStore {
 
     synchronized Entry submit(Entry entry, Instant receivedAt, boolean canManageClub)
         throws IOException {
+        return submit(entry, receivedAt, canManageClub, false);
+    }
+
+    /**
+     * 保存投稿。allowClosed 为 true 时（管理员/评奖管理员上传）不受投稿时间限制，
+     * 可在投稿结束后的投票、结果阶段上传或替换作品。
+     */
+    synchronized Entry submit(
+        Entry entry, Instant receivedAt, boolean canManageClub, boolean allowClosed
+    ) throws IOException {
         State state = read();
-        requireSubmissionAt(receivedAt);
-        requireSubmissionAt(now());
+        if (!allowClosed) {
+            requireSubmissionAt(receivedAt);
+            requireSubmissionAt(now());
+        }
         Entry previous = state.entries().get(entry.club());
         if (
             previous != null &&
@@ -245,6 +287,22 @@ public class ExhibitionStore {
         }
         state.entries().put(club, entry.approved(approve));
         save(state);
+    }
+
+    /**
+     * 管理员撤销某个社团的投稿：删除作品、清掉该作品的点赞，返回被撤销的作品。
+     * 投稿截止后（含投票中/结果已出）也允许撤销。
+     */
+    synchronized Entry withdraw(int club, String video) throws IOException {
+        State state = read();
+        Entry entry = state.entries().get(club);
+        if (entry == null || !entry.video().equals(video)) {
+            throw conflict("该作品有更新，请刷新页面后重试");
+        }
+        state.entries().remove(club);
+        state.votes().values().removeIf(clubId -> clubId == club);
+        save(new State(state.phase(), state.entries(), state.votes(), state.adjustments()));
+        return entry;
     }
 
     synchronized void vote(String account, int club) throws IOException {
