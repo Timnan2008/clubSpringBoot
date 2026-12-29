@@ -6,14 +6,21 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Enumeration;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -23,7 +30,12 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageOutputStream;
+import javax.xml.parsers.DocumentBuilderFactory;
 import org.apache.pdfbox.Loader;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
@@ -245,12 +257,19 @@ final class ExhibitionMedia {
     }
 
     /**
-     * iMovie 工程（.iMovieMobile 是 zip）：抽出里面最大的视频素材生成 MP4 预览。
-     * 服务器有 ffmpeg 时压成低码率；没有 ffmpeg 时若素材本身是 MP4 就直接拿来用。
+     * iMovie 工程（.iMovieMobile 是 zip）：优先按 iMovieMobileProject.plist 的时间线把各片段
+     * 拼成一段预览；没有 ffmpeg 或解析失败时，退回抽出里面最大的视频素材。
      */
     static boolean writeIMoviePreview(Path zipSource, Path target, String ffmpegCommand) {
         Path temp = null;
         try (ZipFile zf = new ZipFile(zipSource.toFile())) {
+            // 先试时间线拼接（需要 ffmpeg）
+            Path timelineWork = Files.createTempDirectory("imovie-timeline-");
+            try {
+                if (writeIMovieTimeline(zf, target, timelineWork, ffmpegCommand)) return true;
+            } finally {
+                deleteTreeQuietly(timelineWork);
+            }
             ZipEntry best = null;
             long bestSize = -1;
             String bestName = "";
@@ -297,6 +316,298 @@ final class ExhibitionMedia {
         } finally {
             deleteQuietly(temp);
         }
+    }
+
+    private record IMovieClip(String entryName, boolean image, double start, double duration, int offset) {}
+
+    /** 按 iMovieMobileProject.plist 的 editList 拼出预览（视频片段剪切 + 图片停留 + 背景音乐）。 */
+    private static boolean writeIMovieTimeline(
+        ZipFile zf, Path target, Path workDir, String ffmpegCommand
+    ) {
+        if (ffmpegCommand == null || ffmpegCommand.isBlank()) return false;
+        String command = ffmpegCommand.strip();
+        if (command.contains("\"")) return false;
+        try {
+            List<IMovieClip> clips = readIMovieTimeline(zf);
+            if (clips.isEmpty()) return false;
+            List<String> cmd = new ArrayList<>();
+            cmd.add(command);
+            cmd.addAll(List.of("-y", "-hide_banner", "-loglevel", "error"));
+            List<IMovieClip> used = new ArrayList<>();
+            int index = 0;
+            for (IMovieClip clip : clips) {
+                ZipEntry entry = zf.getEntry(clip.entryName());
+                if (entry == null) continue;
+                String ext = extensionOf(clip.entryName());
+                Path out = workDir.resolve("clip" + index + "." + ext);
+                try (InputStream in = zf.getInputStream(entry)) {
+                    Files.copy(in, out, StandardCopyOption.REPLACE_EXISTING);
+                }
+                if (clip.image()) {
+                    cmd.addAll(List.of("-loop", "1", "-framerate", "30",
+                        "-t", fmt(clip.duration()), "-i", out.toString()));
+                } else {
+                    cmd.addAll(List.of("-ss", fmt(clip.start()),
+                        "-t", fmt(clip.duration()), "-i", out.toString()));
+                }
+                used.add(clip);
+                index++;
+            }
+            if (used.isEmpty()) return false;
+
+            Path audioPath = null;
+            String audioName = largestAudioEntry(zf);
+            if (audioName != null) {
+                ZipEntry ae = zf.getEntry(audioName);
+                if (ae != null) {
+                    audioPath = workDir.resolve("music." + extensionOf(audioName));
+                    try (InputStream in = zf.getInputStream(ae)) {
+                        Files.copy(in, audioPath, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    cmd.addAll(List.of("-stream_loop", "-1", "-i", audioPath.toString()));
+                }
+            }
+
+            int n = used.size();
+            double total = used.stream().mapToDouble(IMovieClip::duration).sum();
+            StringBuilder filter = new StringBuilder();
+            for (int i = 0; i < n; i++) {
+                filter.append('[').append(i).append(":v]");
+                if (used.get(i).image()) {
+                    filter.append("scale=1280:720:force_original_aspect_ratio=decrease,")
+                        .append("pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=black,fps=30,setsar=1,")
+                        .append("format=yuv420p,setpts=PTS-STARTPTS[v").append(i).append("];");
+                } else {
+                    filter.append("scale='min(1280,iw)':-2,fps=30,setsar=1,")
+                        .append("format=yuv420p,setpts=PTS-STARTPTS[v").append(i).append("];");
+                }
+            }
+            for (int i = 0; i < n; i++) filter.append("[v").append(i).append(']');
+            filter.append("concat=n=").append(n).append(":v=1:a=0[vout]");
+            if (audioPath != null) {
+                filter.append(";[").append(n).append(":a]volume=0.35,atrim=0:")
+                    .append(fmt(total)).append(",asetpts=PTS-STARTPTS[aout]");
+            }
+            cmd.addAll(List.of("-filter_complex", filter.toString(), "-map", "[vout]"));
+            if (audioPath != null) cmd.addAll(List.of("-map", "[aout]"));
+            cmd.addAll(List.of("-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
+                "-pix_fmt", "yuv420p"));
+            if (audioPath != null) cmd.addAll(List.of("-c:a", "aac", "-b:a", "96k"));
+            cmd.addAll(List.of("-shortest", "-movflags", "+faststart",
+                target.toAbsolutePath().toString()));
+
+            ProcessBuilder pb = new ProcessBuilder(cmd);
+            pb.redirectErrorStream(true);
+            Process process = pb.start();
+            try (InputStream log = process.getInputStream()) {
+                log.readAllBytes();
+            }
+            if (!process.waitFor(10, TimeUnit.MINUTES)) {
+                process.destroyForcibly();
+                return false;
+            }
+            return process.exitValue() == 0
+                && Files.isRegularFile(target)
+                && Files.size(target) > 0;
+        } catch (Exception e) {
+            LoggerFactory.getLogger(ExhibitionMedia.class).warn(
+                "iMovie timeline preview failed: {}", e.toString()
+            );
+            deleteQuietly(target);
+            return false;
+        }
+    }
+
+    private static List<IMovieClip> readIMovieTimeline(ZipFile zf) throws Exception {
+        ZipEntry plistEntry = null;
+        Enumeration<? extends ZipEntry> entries = zf.entries();
+        while (entries.hasMoreElements()) {
+            ZipEntry e = entries.nextElement();
+            if (e.getName().equalsIgnoreCase("iMovieMobileProject.plist")) {
+                plistEntry = e;
+                break;
+            }
+        }
+        if (plistEntry == null) return List.of();
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        try {
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        } catch (Exception ignored) {}
+        try {
+            factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+        } catch (Exception ignored) {}
+        try {
+            factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+        } catch (Exception ignored) {}
+        factory.setXIncludeAware(false);
+        factory.setExpandEntityReferences(false);
+        Document doc;
+        try (InputStream in = zf.getInputStream(plistEntry)) {
+            doc = factory.newDocumentBuilder().parse(in);
+        }
+        Element rootDict = firstElementChild(doc.getDocumentElement(), "dict");
+        if (rootDict == null) return List.of();
+        Map<String, Element> root = plistDict(rootDict);
+        double fps = parseDouble(text(root.get("maxClipSourceFrameRate")), 30.0);
+        if (fps <= 0) fps = 30.0;
+        Element editInfoEl = root.get("editInfo");
+        if (editInfoEl == null) return List.of();
+        Map<String, Element> editInfo = plistDict(editInfoEl);
+        Element editListEl = editInfo.get("editList");
+        if (editListEl == null) return List.of();
+
+        List<IMovieClip> raw = new ArrayList<>();
+        String[] assets = zf.stream().map(ZipEntry::getName).toArray(String[]::new);
+        for (Element item : plistArray(editListEl)) {
+            Map<String, Element> d = plistDict(item);
+            int type = parseInt(text(d.get("clipType")), -1);
+            if (type != 1 && type != 5) continue;
+            int durationFrames = parseInt(text(d.get("duration")), 0);
+            if (durationFrames <= 0) continue;
+            int startFrames = Math.max(0, parseInt(text(d.get("startTime")), 0));
+            int offset = parseInt(text(d.get("startOffset")), 0);
+            String asset = null;
+            Element movieEl = d.get("movie");
+            if (movieEl != null) {
+                Map<String, Element> mv = plistDict(movieEl);
+                String relative = text(mv.get("relativePath"));
+                if (relative != null && !relative.isBlank()) {
+                    String base = relative.substring(relative.lastIndexOf('/') + 1);
+                    asset = findZipEntry(assets, base);
+                    if (asset == null) {
+                        try {
+                            asset = findZipEntry(assets, URLDecoder.decode(base, StandardCharsets.UTF_8));
+                        } catch (IllegalArgumentException ignored) {}
+                    }
+                }
+                if (asset == null) {
+                    String url = text(mv.get("URL"));
+                    if (url != null) {
+                        Matcher m = Pattern.compile("locId=([A-Za-z0-9-]+)").matcher(url);
+                        if (m.find()) asset = findZipEntryContaining(assets, m.group(1));
+                    }
+                }
+            }
+            if (asset == null) continue;
+            raw.add(new IMovieClip(
+                asset, type == 5, startFrames / fps, durationFrames / fps, offset
+            ));
+        }
+        raw.sort(Comparator.comparingInt(IMovieClip::offset));
+        List<IMovieClip> result = new ArrayList<>();
+        double total = 0;
+        for (IMovieClip clip : raw) {
+            if (result.size() >= 60 || total > 900) break;
+            result.add(clip);
+            total += clip.duration();
+        }
+        return result;
+    }
+
+    private static Element firstElementChild(Element parent, String tag) {
+        NodeList children = parent.getChildNodes();
+        for (int i = 0; i < children.getLength(); i++) {
+            Node node = children.item(i);
+            if (node.getNodeType() == Node.ELEMENT_NODE && tag.equals(((Element) node).getTagName())) {
+                return (Element) node;
+            }
+        }
+        return null;
+    }
+
+    private static Map<String, Element> plistDict(Element dictEl) {
+        Map<String, Element> map = new LinkedHashMap<>();
+        NodeList children = dictEl.getChildNodes();
+        String pendingKey = null;
+        for (int i = 0; i < children.getLength(); i++) {
+            Node node = children.item(i);
+            if (node.getNodeType() != Node.ELEMENT_NODE) continue;
+            Element el = (Element) node;
+            if ("key".equals(el.getTagName())) {
+                pendingKey = el.getTextContent();
+            } else if (pendingKey != null) {
+                map.put(pendingKey, el);
+                pendingKey = null;
+            }
+        }
+        return map;
+    }
+
+    private static List<Element> plistArray(Element arrayEl) {
+        List<Element> list = new ArrayList<>();
+        NodeList children = arrayEl.getChildNodes();
+        for (int i = 0; i < children.getLength(); i++) {
+            Node node = children.item(i);
+            if (node.getNodeType() == Node.ELEMENT_NODE) list.add((Element) node);
+        }
+        return list;
+    }
+
+    private static String text(Element el) {
+        return el == null ? null : el.getTextContent();
+    }
+
+    private static int parseInt(String value, int fallback) {
+        try {
+            return Integer.parseInt(value == null ? "" : value.trim());
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    private static double parseDouble(String value, double fallback) {
+        try {
+            return Double.parseDouble(value == null ? "" : value.trim());
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    private static String findZipEntry(String[] names, String base) {
+        for (String name : names) {
+            if (name.equals(base) || name.endsWith("/" + base)) return name;
+        }
+        return null;
+    }
+
+    private static String findZipEntryContaining(String[] names, String locId) {
+        for (String name : names) {
+            String lower = name.toLowerCase(Locale.ROOT);
+            if (!name.contains(locId)) continue;
+            if (!(lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png"))) continue;
+            if (lower.contains("-export") || lower.contains("thumbnail")) continue;
+            return name;
+        }
+        return null;
+    }
+
+    private static String largestAudioEntry(ZipFile zf) {
+        ZipEntry best = null;
+        long bestSize = -1;
+        Enumeration<? extends ZipEntry> entries = zf.entries();
+        while (entries.hasMoreElements()) {
+            ZipEntry e = entries.nextElement();
+            if (e.isDirectory()) continue;
+            String lower = e.getName().toLowerCase(Locale.ROOT);
+            if (!(lower.endsWith(".wav") || lower.endsWith(".mp3") || lower.endsWith(".m4a"))) continue;
+            long size = e.getSize() < 0 ? 0 : e.getSize();
+            if (best == null || size > bestSize) {
+                best = e;
+                bestSize = size;
+            }
+        }
+        return best == null ? null : best.getName();
+    }
+
+    private static String extensionOf(String path) {
+        int i = path.lastIndexOf('.');
+        if (i < 0) return "bin";
+        String ext = path.substring(i + 1).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        return ext.isEmpty() ? "bin" : ext;
+    }
+
+    private static String fmt(double seconds) {
+        return String.format(Locale.ROOT, "%.3f", seconds);
     }
 
     /**
