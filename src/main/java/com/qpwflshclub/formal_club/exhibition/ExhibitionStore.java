@@ -278,13 +278,15 @@ public class ExhibitionStore {
 
     synchronized void review(int club, String video, boolean approve) throws IOException {
         State state = read();
-        if (!now().isBefore(votingStart)) {
-            throw conflict("点赞开始后已锁定作品");
-        }
         Entry entry = state.entries().get(club);
         if (entry == null || !entry.video().equals(video)) {
             throw conflict("该作品有更新，请刷新页面后重新审核");
         }
+        Phase phase = phaseAt(now());
+        if (phase == Phase.RESULTS || (phase == Phase.VOTING && !approve)) {
+            throw conflict("当前阶段无法更改此作品的审核状态");
+        }
+        if (entry.approved() == approve) return;
         state.entries().put(club, entry.approved(approve));
         save(state);
     }

@@ -255,7 +255,22 @@ class ExhibitionTest {
             .andExpect(content().string(containsString("登录校园账号后点赞")))
             .andExpect(content().string(containsString(entry.video())))
             .andExpect(content().string(not(containsString(submission.video()))));
-        mvc.perform(get(page + "/file/" + submission.video())).andExpect(status().isNotFound());
+        mvc.perform(get(submittedFile)).andExpect(status().isNotFound());
+        mvc.perform(get(page).session(adminSession))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString(submittedFile)))
+            .andExpect(content().string(containsString("action=\"/api/club-exhibition/review\"")));
+        mvc.perform(post("/api/club-exhibition/review")
+            .session(adminSession).header("X-Workspace-Token", "test")
+            .param("club", "2").param("video", submission.video()).param("approve", "true"))
+            .andExpect(status().isOk());
+        mvc.perform(get(home).session(studentSession))
+            .andExpect(status().isOk())
+            .andExpect(content().string(containsString(page + "/work/" + submission.video())));
+        mvc.perform(get(submittedFile).session(studentSession)).andExpect(status().isOk());
+        mvc.perform(get(page).session(adminSession))
+            .andExpect(status().isOk())
+            .andExpect(content().string(not(containsString("action=\"/api/club-exhibition/review\""))));
         // 隐藏普通用户入口，并在 file/video 两个别名拦截直接下载请求。
         for (var ordinary : List.of(studentSession, ownerSession)) {
             mvc.perform(get(video).session(ordinary).param("download", "true"))

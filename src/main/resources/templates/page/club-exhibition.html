@@ -178,7 +178,7 @@
             </form>
             <form
               class="review"
-              th:if="${mayReview && phase != 'VOTING' && phase != 'RESULTS'}"
+              th:if="${mayReview && phase != 'RESULTS' && (phase != 'VOTING' || !entry.approved())}"
               action="/api/club-exhibition/review"
               method="post"
               data-action
