@@ -6,6 +6,7 @@ import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -36,6 +37,7 @@ import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
+import org.xml.sax.InputSource;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PDFRenderer;
@@ -329,7 +331,16 @@ final class ExhibitionMedia {
         if (command.contains("\"")) return false;
         try {
             List<IMovieClip> clips = readIMovieTimeline(zf);
-            if (clips.isEmpty()) return false;
+            if (clips.isEmpty()) {
+                LoggerFactory.getLogger(ExhibitionMedia.class).warn(
+                    "iMovie timeline: no clips parsed from plist"
+                );
+                return false;
+            }
+            LoggerFactory.getLogger(ExhibitionMedia.class).info(
+                "iMovie timeline: {} clips",
+                clips.size()
+            );
             List<String> cmd = new ArrayList<>();
             cmd.add(command);
             cmd.addAll(List.of("-y", "-hide_banner", "-loglevel", "error"));
@@ -399,16 +410,23 @@ final class ExhibitionMedia {
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.redirectErrorStream(true);
             Process process = pb.start();
+            String output;
             try (InputStream log = process.getInputStream()) {
-                log.readAllBytes();
+                output = new String(log.readAllBytes(), StandardCharsets.UTF_8);
             }
             if (!process.waitFor(10, TimeUnit.MINUTES)) {
                 process.destroyForcibly();
+                LoggerFactory.getLogger(ExhibitionMedia.class).warn("iMovie timeline ffmpeg timed out");
                 return false;
             }
-            return process.exitValue() == 0
-                && Files.isRegularFile(target)
-                && Files.size(target) > 0;
+            if (process.exitValue() != 0) {
+                LoggerFactory.getLogger(ExhibitionMedia.class).warn(
+                    "iMovie timeline ffmpeg exit {}: {}", process.exitValue(),
+                    output.length() > 600 ? output.substring(output.length() - 600) : output
+                );
+                return false;
+            }
+            return Files.isRegularFile(target) && Files.size(target) > 0;
         } catch (Exception e) {
             LoggerFactory.getLogger(ExhibitionMedia.class).warn(
                 "iMovie timeline preview failed: {}", e.toString()
@@ -431,19 +449,22 @@ final class ExhibitionMedia {
         if (plistEntry == null) return List.of();
         DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
         try {
-            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-        } catch (Exception ignored) {}
-        try {
             factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
         } catch (Exception ignored) {}
         try {
             factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
         } catch (Exception ignored) {}
+        try {
+            factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+        } catch (Exception ignored) {}
         factory.setXIncludeAware(false);
         factory.setExpandEntityReferences(false);
         Document doc;
         try (InputStream in = zf.getInputStream(plistEntry)) {
-            doc = factory.newDocumentBuilder().parse(in);
+            // plist 自带标准 DOCTYPE；屏蔽外部 DTD 加载，避免联网。
+            var builder = factory.newDocumentBuilder();
+            builder.setEntityResolver((publicId, systemId) -> new InputSource(new StringReader("")));
+            doc = builder.parse(in);
         }
         Element rootDict = firstElementChild(doc.getDocumentElement(), "dict");
         if (rootDict == null) return List.of();
