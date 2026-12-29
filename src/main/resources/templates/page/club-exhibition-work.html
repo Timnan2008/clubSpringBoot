@@ -95,7 +95,7 @@
             th:if="${format.pdf()}"
             id="work-pdf"
             class="work-pdf"
-            th:src="${fileUrl} + '#view=FitH'"
+            th:src="${fileUrl + (canDownload ? '#view=FitH' : '#toolbar=0&navpanes=0&view=FitH')}"
             th:title="${entry.clubName()} + ' 的作品 PDF'"
           ></iframe>
           <img
@@ -107,6 +107,7 @@
           <p th:if="${!format.onlinePreview()}">
             此格式暂不支持在线预览。
             <a
+              th:if="${canDownload}"
               th:href="@{/page/club-exhibition/file/{id}(id=${entry.video()},download=true)}"
               >下载原文件</a
             >

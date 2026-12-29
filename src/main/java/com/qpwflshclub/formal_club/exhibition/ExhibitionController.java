@@ -479,6 +479,10 @@ public class ExhibitionController {
             throw SchoolAccounts.error(404, "作品不存在");
         }
         ExhibitionFile format = entry.fileFormat();
+        // 普通访客仅允许在线预览，原文件下载（包括非预览格式）仅限教师/管理员。
+        if (!staff && (download || format.attachment)) {
+            throw SchoolAccounts.error(403, "仅教师或管理员可下载原文件");
+        }
         // 在线看默认给压缩预览；点“下载原文件”时才从 zip 里单独解压那一份原文件。
         if (!download && format.previewExtension() != null) {
             Path preview = store.preview(id, format);

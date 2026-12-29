@@ -256,27 +256,43 @@ class ExhibitionTest {
             .andExpect(content().string(containsString(entry.video())))
             .andExpect(content().string(not(containsString(submission.video()))));
         mvc.perform(get(page + "/file/" + submission.video())).andExpect(status().isNotFound());
-        mvc.perform(get(video).session(studentSession).param("download", "true"))
-            .andExpect(status().isOk())
-            .andExpect(header().string("Content-Disposition", containsString("attachment")));
+        // 隐藏普通用户入口，并在 file/video 两个别名拦截直接下载请求。
+        for (var ordinary : List.of(studentSession, ownerSession)) {
+            mvc.perform(get(video).session(ordinary).param("download", "true"))
+                .andExpect(status().isForbidden());
+            mvc.perform(get(page + "/file/" + entry.video()).session(ordinary).param("download", "true"))
+                .andExpect(status().isForbidden());
+            mvc.perform(get(originalFile).session(ordinary))
+                .andExpect(status().isForbidden());
+            mvc.perform(get(home).session(ordinary))
+                .andExpect(content().string(not(containsString("下载原文件"))))
+                .andExpect(content().string(not(containsString("页面中显示的是压缩预览"))));
+            mvc.perform(get(page + "/work/" + original.video()).session(ordinary))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("下载原文件"))));
+        }
         mvc.perform(get(video).param("download", "true"))
-            .andExpect(status().isOk())
-            .andExpect(header().string("Content-Disposition", containsString("attachment")));
-        mvc.perform(get(video).session(adminSession).param("download", "true"))
-            .andExpect(status().isOk())
-            .andExpect(header().string("Content-Disposition", containsString("attachment")));
-        mvc.perform(get(video).session(ownerSession).param("download", "true"))
-            .andExpect(status().isOk())
-            .andExpect(header().string("Content-Disposition", containsString("attachment")));
-        mvc.perform(get(originalFile).session(studentSession))
-            .andExpect(status().isOk())
-            .andExpect(header().string("Content-Disposition", containsString("attachment")));
-        mvc.perform(get(originalFile).session(teacherSession)).andExpect(status().isOk())
-            .andExpect(header().string("Content-Disposition", containsString("attachment")));
+            .andExpect(status().isForbidden());
+        mvc.perform(get(originalFile)).andExpect(status().isForbidden());
+        mvc.perform(get(home))
+            .andExpect(content().string(not(containsString("下载原文件"))))
+            .andExpect(content().string(not(containsString("页面中显示的是压缩预览"))));
+        for (var privileged : List.of(adminSession, teacherSession)) {
+            mvc.perform(get(video).session(privileged).param("download", "true"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", containsString("attachment")));
+            mvc.perform(get(originalFile).session(privileged))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", containsString("attachment")));
+            mvc.perform(get(home).session(privileged))
+                .andExpect(content().string(containsString("下载原文件")))
+                .andExpect(content().string(containsString("页面中显示的是压缩预览")));
+            mvc.perform(get(page + "/work/" + original.video()).session(privileged))
+                .andExpect(content().string(containsString("下载原文件")));
+        }
         mvc.perform(get(home).session(studentSession))
             .andExpect(content().string(containsString("nodownload")))
-            .andExpect(content().string(containsString("下载原文件")))
-            .andExpect(content().string(containsString(originalFile)));
+            .andExpect(content().string(containsString(page + "/work/" + original.video())));
         mvc.perform(get(page).session(teacherSession))
             .andExpect(content().string(containsString("下载作品")));
         mvc.perform(get(video).header("Range", "bytes=0-1")).andExpect(status().isPartialContent());
@@ -564,6 +580,11 @@ class ExhibitionTest {
             Files.readAllBytes(previewBody.getFile().toPath())
         );
 
+        var denied = assertThrows(ResponseStatusException.class,
+            () -> controller.video(id, true, request));
+        assertEquals(HttpStatus.FORBIDDEN, denied.getStatusCode());
+        assertFalse(Files.exists(store.extracted(id, ExhibitionFile.PNG)));
+        doReturn(new Teacher()).when(accounts).current(any());
         var downloaded = controller.video(id, true, request);
         assertEquals(
             "attachment",
@@ -694,6 +715,9 @@ class ExhibitionTest {
         mvc.perform(get(page + "/work/" + pdfId).session(studentSession))
             .andExpect(status().isOk())
             .andExpect(content().string(containsString("id=\"work-pdf\"")))
+            .andExpect(content().string(containsString("toolbar=0")))
+            .andExpect(content().string(not(containsString("下载原文件"))))
+            .andExpect(content().string(containsString("/page/user/home?account=" + studentKey)))
             .andExpect(content().string(containsString(pdfFile)))
             .andExpect(content().string(containsString("/page/clubs/1")))
             .andExpect(content().string(containsString("action=\"/api/club-exhibition/vote\"")))
@@ -717,8 +741,11 @@ class ExhibitionTest {
             .andExpect(content().string(containsString("work-doc")))
             .andExpect(content().string(containsString(page + "/work/" + pdfId)));
         mvc.perform(get(page + "/file/" + pdfId).session(studentSession).param("download", "true"))
+            .andExpect(status().isForbidden());
+        mvc.perform(get(pdfFile).session(studentSession))
             .andExpect(status().isOk())
-            .andExpect(header().string("Content-Disposition", containsString("attachment")));
+            .andExpect(header().string("Content-Type", "application/pdf"))
+            .andExpect(header().string("Content-Disposition", containsString("inline")));
         mvc.perform(post("/api/club-exhibition/vote").session(studentSession)
             .header("X-Workspace-Token", "test").param("club", "1"))
             .andExpect(status().isOk());
