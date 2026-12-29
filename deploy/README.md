@@ -25,7 +25,7 @@ python3 deploy/deploy-main.py --host root@your-server --identity /path/to/privat
 - 视频（mp4/mov）：服务器装了 ffmpeg 时转成 1280 宽的低码率 MP4，没有 ffmpeg 时回退到原视频；
 - PDF：用 PDFBox 渲染成逐页 JPEG（`<id>-pages/1.jpg`……，最多 30 页），详情页像翻照片一样一页一页切换（按钮/方向键/点图翻页）；
 - PPT/PPTX：需要服务器能调用 LibreOffice（`soffice --headless --convert-to pdf`）；在 Windows 上本机装了 PowerPoint 时也会自动走 PowerPoint COM。转成 PDF 后再逐页渲染成图片。服务器没有转换工具时仍可正常提交，只是详情页显示暂不支持在线预览；
-- iMovie 工程（.iMovieMobile，本质是 zip）：抽出里面最大的视频素材生成视频预览（有 ffmpeg 时压缩，没有 ffmpeg 且素材是 MP4 时直接使用）；
+- iMovie 工程（.iMovieMobile，本质是 zip）：读取 `iMovieMobileProject.plist` 的 `editList`，按时间线把视频片段（含剪切点）、图片停留段拼成一段 720p 预览并配上背景音乐；没有 ffmpeg 或解析失败时退回抽出里面最大的视频素材（素材是 MP4 时可直接使用）。第一次打开旧作品时才会生成，可能要等几十秒；
 - 其余格式（exe 等）：只压缩存储，不生成预览。
 
 作品卡片点社团名进入 `/page/club-exhibition/work/{id}`：视频进入即播放（有声自动播放被浏览器拦截时自动静音播放），PDF/PPT 显示逐页预览，点赞按钮就在详情页；点社团头像进入社团主页（可给社团点赞）。

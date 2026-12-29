@@ -384,14 +384,10 @@ final class ExhibitionMedia {
             StringBuilder filter = new StringBuilder();
             for (int i = 0; i < n; i++) {
                 filter.append('[').append(i).append(":v]");
-                if (used.get(i).image()) {
-                    filter.append("scale=1280:720:force_original_aspect_ratio=decrease,")
-                        .append("pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=black,fps=30,setsar=1,")
-                        .append("format=yuv420p,setpts=PTS-STARTPTS[v").append(i).append("];");
-                } else {
-                    filter.append("scale='min(1280,iw)':-2,fps=30,setsar=1,")
-                        .append("format=yuv420p,setpts=PTS-STARTPTS[v").append(i).append("];");
-                }
+                // 统一成 1280x720 的黑边画布，concat 要求所有输入尺寸一致。
+                filter.append("scale=1280:720:force_original_aspect_ratio=decrease,")
+                    .append("pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=black,fps=30,setsar=1,")
+                    .append("format=yuv420p,setpts=PTS-STARTPTS[v").append(i).append("];");
             }
             for (int i = 0; i < n; i++) filter.append("[v").append(i).append(']');
             filter.append("concat=n=").append(n).append(":v=1:a=0[vout]");
