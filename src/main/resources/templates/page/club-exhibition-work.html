@@ -6,33 +6,29 @@
     <link rel="icon" href="/favicon.ico" />
     <link rel="icon" type="image/svg+xml" href="/brand/logo-light.svg" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="/brand/logo-dark.svg" media="(prefers-color-scheme: dark)" />
-    <link rel="stylesheet" href="/javascript/darkveil/home.css?v=20260912-25" />
-    <script defer src="/javascript/darkveil/home.js?v=20260912-25"></script>
-    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261229-1" />
+    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261230-2" />
     <link rel="stylesheet" href="/css/exhibition-gallery.css?v=20261230-1" />
     <script type="module" src="/javascript/club-exhibition.js?v=20261230-1"></script>
     <title th:text="${entry.clubName()} + ' · 优秀社长评选'">作品 · 优秀社长评选</title>
   </head>
   <body>
-    <div class="exhibition-backdrop" aria-hidden="true">
-      <div id="darkveil-background"></div>
-    </div>
-    <main id="exhibition" th:data-token="${token}">
-      <nav class="exhibition-nav" aria-label="网站导航">
-        <a class="brand" href="/">
-          <img class="brand-mark" src="/other%20photo/WFL-crest.svg" alt="" width="26" height="33" />
-          <span>社团官网</span>
-        </a>
-        <a
-          class="nav-action"
-          th:if="${!loggedIn}"
-          th:href="@{/page/user/login(next=${loginNext})}"
-          >登录校园账号</a
-        >
-        <a class="nav-action" th:if="${!manageable.isEmpty()}" href="/page/club/workspace"
-          >社团工作台</a
-        >
-      </nav>
+    <nav class="exhibition-nav" aria-label="网站导航">
+      <a class="brand" href="/">
+        <img class="brand-mark" src="/other%20photo/WFL-crest.svg" alt="" width="26" height="33" />
+        <span>社团官网</span>
+      </a>
+      <a
+        class="nav-action"
+        th:if="${!loggedIn}"
+        th:href="@{/page/user/login(next=${loginNext})}"
+        >登录校园账号</a
+      >
+      <a class="nav-action" th:if="${!manageable.isEmpty()}" href="/page/club/workspace"
+        >社团工作台</a
+      >
+    </nav>
+
+    <main id="exhibition" class="sheet" th:data-token="${token}">
 
       <p class="work-back">
         <a th:href="@{/page/club-exhibition}">← 返回作品展示</a>

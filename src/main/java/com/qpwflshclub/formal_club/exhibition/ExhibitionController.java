@@ -6,6 +6,7 @@ import com.qpwflshclub.formal_club.User.pojo.*;
 import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Entry;
 import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Phase;
 import com.qpwflshclub.formal_club.social.service.AccountProfiles;
+import com.qpwflshclub.formal_club.config.StudentRoster;
 import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
 import com.qpwflshclub.formal_club.workspace.service.WorkspaceAccess;
 import jakarta.servlet.http.HttpServletRequest;
@@ -60,6 +61,8 @@ public class ExhibitionController {
     private final WorkspaceAccess workspace;
     private final ClubRepository clubs;
     private final AccountProfiles profiles;
+    private final StudentRoster roster;
+    private static final String ROSTER_VOTE_PREFIX = "roster:";
     private final String voteManagerKey;
     /** 服务器上的 ffmpeg 路径/命令；留空则视频只打包不转码。 */
     @Value("${club.exhibition-ffmpeg:}")
@@ -79,9 +82,10 @@ public class ExhibitionController {
         SchoolAccounts accounts,
         WorkspaceAccess workspace,
         ClubRepository clubs,
-        AccountProfiles profiles
+        AccountProfiles profiles,
+        StudentRoster roster
     ) {
-        this(store, accounts, workspace, clubs, profiles, VOTE_MANAGER_KEY);
+        this(store, accounts, workspace, clubs, profiles, roster, VOTE_MANAGER_KEY);
     }
 
     ExhibitionController(
@@ -90,6 +94,7 @@ public class ExhibitionController {
         WorkspaceAccess workspace,
         ClubRepository clubs,
         AccountProfiles profiles,
+        StudentRoster roster,
         String voteManagerKey
     ) {
         this.store = store;
@@ -97,6 +102,7 @@ public class ExhibitionController {
         this.workspace = workspace;
         this.clubs = clubs;
         this.profiles = profiles;
+        this.roster = roster;
         this.voteManagerKey = voteManagerKey;
     }
 
@@ -163,11 +169,15 @@ public class ExhibitionController {
         var directory = accounts.directory();
         Map<Integer, List<Voter>> voters = new LinkedHashMap<>();
         state.votes().forEach((key, club) -> {
+            boolean rosterVote = key.startsWith(ROSTER_VOTE_PREFIX);
+            String number = rosterVote
+                ? key.substring(ROSTER_VOTE_PREFIX.length())
+                : profiles.studentNumberForAccount(key);
             var person = directory.get(key);
-            voters.computeIfAbsent(club, ignored -> new ArrayList<>()).add(new Voter(
-                key, person == null ? "账号已停用" : person.name(),
-                profiles.studentNumberForAccount(key)
-            ));
+            String name = rosterVote
+                ? roster.findByNumber(number).map(StudentRoster.Student::name).orElse("名册学生")
+                : person == null ? "账号已停用" : person.name();
+            voters.computeIfAbsent(club, ignored -> new ArrayList<>()).add(new Voter(key, name, number));
         });
         return voters;
     }
@@ -236,7 +246,7 @@ public class ExhibitionController {
         }
         model.addAttribute("pageCounts", pageCounts);
         model.addAttribute("videoPreviews", videoPreviews);
-        model.addAttribute("voted", account == null ? null : state.votes().get(account));
+        model.addAttribute("voted", account == null ? null : state.votes().get(state.voteKey(account, rosterKeyForAccount(account))));
     }
 
     private static boolean publicPhase(Phase phase) {
@@ -415,7 +425,8 @@ public class ExhibitionController {
         var user = accounts.current(request);
         workspace.mutation(request);
         if (!student(user)) throw SchoolAccounts.error(403, "请使用学生账号点赞");
-        store.vote(SchoolAccounts.key(user.getEmail()), club);
+        String account = SchoolAccounts.key(user.getEmail());
+        store.vote(account, rosterKeyForAccount(account), club);
         return Map.of("ok", "true", "message", "点赞成功");
     }
 
@@ -426,7 +437,8 @@ public class ExhibitionController {
         var user = accounts.current(request);
         workspace.mutation(request);
         if (!student(user)) throw SchoolAccounts.error(403, "请使用学生账号点赞");
-        store.cancelVote(SchoolAccounts.key(user.getEmail()));
+        String account = SchoolAccounts.key(user.getEmail());
+        store.cancelVote(account, rosterKeyForAccount(account));
         return Map.of("ok", "true", "message", "已取消点赞，可以重新点赞");
     }
 
@@ -435,10 +447,23 @@ public class ExhibitionController {
     public Map<String, String> addVote(@RequestParam int club, @RequestParam String studentNumber,
         HttpServletRequest request) throws IOException {
         String operator = requireVoteManager(request);
-        String account = profiles.accountForStudentNumber(studentNumber)
-            .orElseThrow(() -> SchoolAccounts.error(404, "该学号尚未绑定校园账号"));
-        if (!student(accounts.find(account))) throw SchoolAccounts.error(400, "该学号未绑定可点赞的学生账号");
-        store.adjustVote(operator, account, club, true);
+        // Serialize with profile binding so registration cannot race a roster-only addition.
+        synchronized (profiles) {
+            var bound = profiles.accountForStudentNumber(studentNumber);
+            String rosterKey = ROSTER_VOTE_PREFIX + StudentRoster.number(studentNumber);
+            String account;
+            if (bound.isPresent()) {
+                account = bound.get();
+                if (!student(accounts.find(account))) {
+                    throw SchoolAccounts.error(400, "该学号未绑定可点赞的学生账号");
+                }
+            } else {
+                roster.findByNumber(studentNumber)
+                    .orElseThrow(() -> SchoolAccounts.error(404, "学生名册中没有该学号"));
+                account = rosterKey;
+            }
+            store.adjustVote(operator, account, rosterKey, club, true);
+        }
         return Map.of("ok", "true", "message", "已添加点赞");
     }
 
@@ -447,8 +472,13 @@ public class ExhibitionController {
     public Map<String, String> removeVote(@RequestParam int club, @RequestParam String account,
         HttpServletRequest request) throws IOException {
         String operator = requireVoteManager(request);
-        store.adjustVote(operator, account, club, false);
+        store.adjustVote(operator, account, "", club, false);
         return Map.of("ok", "true", "message", "已撤销点赞");
+    }
+
+    private String rosterKeyForAccount(String account) {
+        String number = StudentRoster.number(profiles.studentNumberForAccount(account));
+        return number.isEmpty() ? "" : ROSTER_VOTE_PREFIX + number;
     }
 
     private String requireVoteManager(HttpServletRequest request) {
@@ -497,7 +527,7 @@ public class ExhibitionController {
         model.addAttribute("canVote", student(user));
         model.addAttribute("token", user == null ? "" : workspace.token(request));
         model.addAttribute("loginNext", PAGE + "/work/" + entry.video());
-        model.addAttribute("voted", account == null ? null : state.votes().get(account));
+        model.addAttribute("voted", account == null ? null : state.votes().get(state.voteKey(account, rosterKeyForAccount(account))));
         model.addAttribute(
             "count",
             state.votes().values().stream().filter(clubId -> clubId == entry.club()).count()
