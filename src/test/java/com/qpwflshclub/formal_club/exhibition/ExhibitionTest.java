@@ -16,6 +16,7 @@ import com.qpwflshclub.formal_club.User.pojo.Teacher;
 import com.qpwflshclub.formal_club.User.service.IUserService;
 import com.qpwflshclub.formal_club.exhibition.ExhibitionStore.Entry;
 import com.qpwflshclub.formal_club.social.service.AccountProfiles;
+import com.qpwflshclub.formal_club.config.StudentRoster;
 import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
 import com.qpwflshclub.formal_club.workspace.service.WorkspaceAccess;
 import java.awt.Color;
@@ -116,6 +117,11 @@ class ExhibitionTest {
             .when(accounts).directory();
         var profiles = new AccountProfiles(directory.resolve("profiles.json").toString());
         profiles.register(student.getEmail(), "QA001", "", true, () -> true);
+        var rosterPath = directory.resolve("roster.json");
+        Files.writeString(rosterPath, """
+            [{"studentNumber":"QA002","name":"未注册同学","nameEn":"","grade":"","classroom":""}]
+            """);
+        var roster = new StudentRoster(rosterPath.toString());
         var workspace = spy(new WorkspaceAccess(users, null));
         var club = new Club();
         club.setId(1);
@@ -142,7 +148,7 @@ class ExhibitionTest {
         when(clubs.findAll()).thenReturn(List.of(club, submissionClub));
         when(clubs.findById(2)).thenReturn(Optional.of(submissionClub));
         var mvc = MockMvcBuilders.standaloneSetup(
-            new ExhibitionController(store, accounts, workspace, clubs, profiles, SchoolAccounts.key(owner.getEmail()))
+            new ExhibitionController(store, accounts, workspace, clubs, profiles, roster, SchoolAccounts.key(owner.getEmail()))
         )
             .setViewResolvers(views)
             .build();
@@ -390,6 +396,34 @@ class ExhibitionTest {
             .andExpect(content().string(containsString("你已点赞")))
             .andExpect(content().string(not(containsString("QA001"))));
         assertEquals(2, store().read().adjustments().size());
+        var addVote = "/api/club-exhibition/manage/vote/add";
+        mvc.perform(post(addVote).session(ownerSession).header("X-Workspace-Token", "test")
+            .param("club", "1").param("studentNumber", "QA999")).andExpect(status().isNotFound());
+        for (String clubId : List.of("1", "1", "2")) {
+            mvc.perform(post(addVote).session(ownerSession).header("X-Workspace-Token", "test")
+                .param("club", clubId).param("studentNumber", "ｑａ００２"))
+                .andExpect(clubId.equals("1") ? status().isOk() : status().isConflict());
+        }
+        assertEquals(2, store.read().votes().size());
+        assertEquals(3, store.read().adjustments().size());
+        mvc.perform(get(page).session(ownerSession))
+            .andExpect(content().string(containsString("未注册同学")))
+            .andExpect(content().string(containsString("QA002")));
+        mvc.perform(get(page)).andExpect(content().string(not(containsString("QA002"))));
+
+        var newcomer = new User();
+        newcomer.setEmail("newcomer@example.test");
+        when(users.findByEmail(newcomer.getEmail())).thenReturn(newcomer);
+        profiles.register(newcomer.getEmail(), "QA002", "", true, () -> true);
+        var newcomerSession = session(newcomer.getEmail());
+        mvc.perform(get(home).session(newcomerSession))
+            .andExpect(content().string(containsString("你已点赞")));
+        mvc.perform(post("/api/club-exhibition/vote").session(newcomerSession)
+            .header("X-Workspace-Token", "test").param("club", "2"))
+            .andExpect(status().isConflict());
+        mvc.perform(post("/api/club-exhibition/vote/cancel").session(newcomerSession)
+            .header("X-Workspace-Token", "test")).andExpect(status().isOk());
+        assertEquals(1, store.read().votes().size());
         time = VOTING_END.minusNanos(1);
         store.vote("last-eligible-account", 1);
         mvc.perform(get(home).session(studentSession))
@@ -477,7 +511,7 @@ class ExhibitionTest {
         when(clubs.findById(999)).thenReturn(Optional.empty());
 
         var mvc = MockMvcBuilders.standaloneSetup(
-            new ExhibitionController(store, accounts, workspace, clubs, null, "")
+            new ExhibitionController(store, accounts, workspace, clubs, mock(AccountProfiles.class), null, "")
         ).build();
         var session = session(student.getEmail());
         var body = new byte[] {0, 0, 0, 24, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'};
@@ -616,7 +650,8 @@ class ExhibitionTest {
             accounts,
             mock(WorkspaceAccess.class),
             mock(ClubRepository.class),
-            mock(AccountProfiles.class)
+            mock(AccountProfiles.class),
+            null
         );
         var request = new MockHttpServletRequest();
 
@@ -715,7 +750,7 @@ class ExhibitionTest {
         views.setTemplateEngine(engine);
         views.setCharacterEncoding("UTF-8");
         var mvc = MockMvcBuilders.standaloneSetup(
-            new ExhibitionController(store, accounts, workspace, clubs, profiles, "manager-key")
+            new ExhibitionController(store, accounts, workspace, clubs, profiles, null, "manager-key")
         )
             .setViewResolvers(views)
             .build();
@@ -844,7 +879,7 @@ class ExhibitionTest {
         views.setTemplateEngine(engine);
         views.setCharacterEncoding("UTF-8");
         var mvc = MockMvcBuilders.standaloneSetup(
-            new ExhibitionController(store, accounts, workspace, clubs, profiles, "manager-key")
+            new ExhibitionController(store, accounts, workspace, clubs, profiles, null, "manager-key")
         )
             .setViewResolvers(views)
             .build();

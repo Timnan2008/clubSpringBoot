@@ -105,6 +105,10 @@ public class ExhibitionStore {
         public State {
             adjustments = adjustments == null ? List.of() : adjustments;
         }
+
+        String voteKey(String account, String rosterKey) {
+            return !rosterKey.isEmpty() && votes.containsKey(rosterKey) ? rosterKey : account;
+        }
     }
 
     private final ObjectMapper mapper;
@@ -307,12 +311,16 @@ public class ExhibitionStore {
         return entry;
     }
 
-    synchronized void vote(String account, int club) throws IOException {
+    void vote(String account, int club) throws IOException {
+        vote(account, "", club);
+    }
+
+    synchronized void vote(String account, String rosterKey, int club) throws IOException {
         State state = read();
         Entry entry = state.entries().get(club);
         requireVotingAt(now());
         if (entry == null || !entry.approved()) throw conflict("该作品未开放点赞");
-        Integer previous = state.votes().putIfAbsent(account, club);
+        Integer previous = state.votes().putIfAbsent(state.voteKey(account, rosterKey), club);
         if (previous != null) {
             if (previous == club) return;
             throw conflict("你的账号已为一份作品点赞");
@@ -323,30 +331,32 @@ public class ExhibitionStore {
     /**
      * 学生取消自己已经投出的那一票；取消后在投票截止前可以重新点赞（仍然每次只能保留一票）。
      */
-    synchronized void cancelVote(String account) throws IOException {
+    synchronized void cancelVote(String account, String rosterKey) throws IOException {
         State state = read();
         requireVotingAt(now());
-        if (state.votes().remove(account) == null) throw conflict("你还没有点赞");
+        if (state.votes().remove(state.voteKey(account, rosterKey)) == null) throw conflict("你还没有点赞");
         save(state);
     }
 
-    synchronized void adjustVote(String operator, String account, int club, boolean add) throws IOException {
+    synchronized void adjustVote(String operator, String account, String rosterKey, int club, boolean add)
+        throws IOException {
         State state = read();
+        String key = state.voteKey(account, rosterKey);
         Instant time = now();
         requireVotingAt(time);
         if (add) {
             Entry entry = state.entries().get(club);
             if (entry == null || !entry.approved()) throw conflict("该作品未开放点赞");
-            Integer previous = state.votes().putIfAbsent(account, club);
+            Integer previous = state.votes().putIfAbsent(key, club);
             if (previous != null) {
                 if (previous == club) return;
                 throw conflict("该学号已为其他作品点赞，请先撤销原来的点赞");
             }
-        } else if (!state.votes().remove(account, club)) {
+        } else if (!state.votes().remove(key, club)) {
             throw conflict("这条点赞已变更，请刷新后再试");
         }
         var adjustments = new ArrayList<>(state.adjustments());
-        adjustments.add(new VoteAdjustment(time.toString(), operator, account, club, add));
+        adjustments.add(new VoteAdjustment(time.toString(), operator, key, club, add));
         save(new State(state.phase(), state.entries(), state.votes(), adjustments));
     }
 

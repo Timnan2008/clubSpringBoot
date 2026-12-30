@@ -6,33 +6,31 @@
     <link rel="icon" href="/favicon.ico" />
     <link rel="icon" type="image/svg+xml" href="/brand/logo-light.svg" media="(prefers-color-scheme: light)" />
     <link rel="icon" type="image/svg+xml" href="/brand/logo-dark.svg" media="(prefers-color-scheme: dark)" />
-    <link rel="stylesheet" href="/javascript/darkveil/home.css?v=20260912-25" />
-    <script defer src="/javascript/darkveil/home.js?v=20260912-25"></script>
-    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261214-1" />
+    <link rel="stylesheet" href="/css/club-exhibition.css?v=20261230-2" />
     <link rel="stylesheet" href="/css/exhibition-gallery.css?v=20261230-1" />
     <script type="module" src="/javascript/club-exhibition.js?v=20261230-1"></script>
+    <script type="module" src="/javascript/exhibition-backdrop.js?v=20261230-2"></script>
     <title>优秀社长评选 · 青浦世外社团</title>
   </head>
   <body>
-    <div class="exhibition-backdrop" aria-hidden="true">
-      <div id="darkveil-background"></div>
-    </div>
-    <main id="exhibition" th:data-token="${token}">
-      <nav class="exhibition-nav" aria-label="网站导航">
-        <a class="brand" href="/">
-          <img class="brand-mark" src="/other%20photo/WFL-crest.svg" alt="" width="26" height="33" />
-          <span>社团官网</span>
-        </a>
-        <a
-          class="nav-action"
-          th:if="${!loggedIn && phase != 'SUBMISSION'}"
-          href="/page/user/login?next=%2Fpage%2Fclub-exhibition"
-          >登录校园账号</a
-        >
-        <a class="nav-action" th:if="${!manageable.isEmpty()}" href="/page/club/workspace"
-          >社团工作台</a
-        >
-      </nav>
+    <canvas class="backdrop" data-backdrop aria-hidden="true"></canvas>
+    <nav class="exhibition-nav" aria-label="网站导航">
+      <a class="brand" href="/">
+        <img class="brand-mark" src="/other%20photo/WFL-crest.svg" alt="" width="26" height="33" />
+        <span>社团官网</span>
+      </a>
+      <a
+        class="nav-action"
+        th:if="${!loggedIn && phase != 'SUBMISSION'}"
+        href="/page/user/login?next=%2Fpage%2Fclub-exhibition"
+        >登录校园账号</a
+      >
+      <a class="nav-action" th:if="${!manageable.isEmpty()}" href="/page/club/workspace"
+        >社团工作台</a
+      >
+    </nav>
+
+    <main id="exhibition" class="sheet" th:data-token="${token}">
 
       <header>
         <h1>优秀社长评选</h1>
@@ -152,7 +150,7 @@
 
       <section class="panel" th:if="${staff}" aria-labelledby="admin-title">
         <h2 id="admin-title" th:text="${mayReview ? '评选管理' : '作品预览'}">作品预览</h2>
-        <p th:if="${manager && phase == 'VOTING'}">按作品查看点赞人。添加和撤销会直接更新对应学生账号的点赞状态。</p>
+        <p th:if="${manager && phase == 'VOTING'}">按作品查看点赞人。未注册的学生也可以按名册学号补登。</p>
         <p th:if="${manager && phase == 'RESULTS'}">点赞已截止，可查看票数和名单。</p>
         <p th:if="${entries.isEmpty()}">还没有收到作品。</p>
         <ul th:if="${!entries.isEmpty()}">
@@ -208,7 +206,7 @@
               </ul>
               <form class="add-vote" th:if="${phase == 'VOTING' && entry.approved()}"
                     action="/api/club-exhibition/manage/vote/add" method="post"
-                    data-action data-confirm="使用这个学号为该作品添加点赞？">
+                    data-action data-confirm="确认按这个学号为该作品补登一票？">
                 <input type="hidden" name="club" th:value="${entry.club()}" />
                 <label>学生学号 <input name="studentNumber" maxlength="32" required /></label>
                 <button type="submit">添加点赞</button>

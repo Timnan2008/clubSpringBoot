@@ -3,7 +3,6 @@ package com.qpwflshclub.formal_club.config;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
-import com.qpwflshclub.formal_club.social.service.SchoolAccounts;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -84,7 +84,11 @@ public class StudentRoster {
         if (rosterZh.isEmpty() || !zh.equals(rosterZh)) throw SchoolAccounts.error(400, MISMATCH);
     }
 
-    static String number(String input) {
+    public Optional<Student> findByNumber(String input) {
+        return Optional.ofNullable(byNumber.get(number(input)));
+    }
+
+    public static String number(String input) {
         String value = Normalizer.normalize(
             Objects.toString(input, "").strip(),
             Normalizer.Form.NFKC
