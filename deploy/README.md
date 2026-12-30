@@ -34,6 +34,7 @@ python3 deploy/deploy-main.py --host root@your-server --identity /path/to/privat
 在服务器上配置 ffmpeg 的命令或路径：环境变量 CLUB_EXHIBITION_FFMPEG（或 spring 配置 club.exhibition-ffmpeg），例如 /usr/bin/ffmpeg。
 PPT 预览需要配置 LibreOffice：环境变量 CLUB_EXHIBITION_SOFFICE（或 spring 配置 club.exhibition-soffice），例如 /usr/bin/soffice；Debian/Ubuntu 可安装 `libreoffice-impress`（连同无头依赖）。PDF 预览不依赖外部程序。
 管理员/评奖管理员可在管理区点「撤销投稿」删除某社团的作品（同时删除压缩包、预览、逐页图片和该作品的点赞）；管理员/评奖管理员也可以在投稿截止后的投票、结果阶段上传或替换社团作品，上传后直接发布（替换已有作品时保留该社团原有的点赞）。
+学生在投票截止前可以取消自己已经投出的点赞（页面上的「取消点赞」），取消后可以重新点赞；每个学生账号同时仍然只能保留一票，评奖管理员按学号添加/撤销点赞的功能不变。
 
 ### 桌面客户端安装包
 

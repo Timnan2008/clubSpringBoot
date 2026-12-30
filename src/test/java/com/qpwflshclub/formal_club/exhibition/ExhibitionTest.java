@@ -323,6 +323,40 @@ class ExhibitionTest {
                 .header("X-Workspace-Token", "test")
                 .param("club", "1")
         ).andExpect(status().isOk());
+        // 学生可以取消自己的点赞，取消后能重新点赞；仍然只能保留一票
+        mvc.perform(get(home).session(studentSession))
+            .andExpect(content().string(containsString("取消点赞")))
+            .andExpect(content().string(containsString("/api/club-exhibition/vote/cancel")));
+        mvc.perform(post("/api/club-exhibition/vote/cancel").session(studentSession))
+            .andExpect(status().isForbidden());
+        mvc.perform(
+            post("/api/club-exhibition/vote")
+                .session(studentSession)
+                .header("X-Workspace-Token", "test")
+                .param("club", "3")
+        ).andExpect(status().isConflict());
+        for (var privileged : List.of(adminSession, teacherSession)) {
+            mvc.perform(post("/api/club-exhibition/vote/cancel").session(privileged)
+                    .header("X-Workspace-Token", "test"))
+                .andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/api/club-exhibition/vote/cancel").session(studentSession)
+                .header("X-Workspace-Token", "test"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.ok").value("true"));
+        assertFalse(store.read().votes().containsKey(studentKey));
+        mvc.perform(get(home).session(studentSession))
+            .andExpect(content().string(containsString(">点赞</button>")))
+            .andExpect(content().string(not(containsString("你已点赞"))));
+        mvc.perform(post("/api/club-exhibition/vote/cancel").session(studentSession)
+                .header("X-Workspace-Token", "test"))
+            .andExpect(status().isConflict());
+        mvc.perform(
+            post("/api/club-exhibition/vote")
+                .session(studentSession)
+                .header("X-Workspace-Token", "test")
+                .param("club", "1")
+        ).andExpect(status().isOk());
         mvc.perform(get(page).session(ownerSession))
             .andExpect(status().isOk())
             .andExpect(header().string("Cache-Control", "no-store"))
@@ -372,6 +406,9 @@ class ExhibitionTest {
             .andExpect(content().string(not(containsString("/vote"))));
         mvc.perform(post("/api/club-exhibition/vote")
             .session(studentSession).header("X-Workspace-Token", "test").param("club", "1"))
+            .andExpect(status().isConflict());
+        mvc.perform(post("/api/club-exhibition/vote/cancel")
+            .session(studentSession).header("X-Workspace-Token", "test"))
             .andExpect(status().isConflict());
     }
 

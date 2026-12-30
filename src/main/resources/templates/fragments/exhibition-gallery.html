@@ -4,7 +4,7 @@
     参评作品
   </h2>
   <p th:if="${phase == 'VOTING'}" th:text="'点赞截止 · ' + ${votingDeadline} + '（北京时间）'"></p>
-  <p th:if="${phase == 'VOTING' && voted != null}">你已为一份作品点赞。</p>
+  <p th:if="${phase == 'VOTING' && voted != null}">你已为一份作品点赞，投票截止前可以取消后重新点赞。</p>
   <p th:if="${phase == 'VOTING' && !loggedIn}">
     <a th:href="@{/page/user/login(next=${loginNext})}">登录校园账号后点赞</a>
   </p>
@@ -95,11 +95,20 @@
       ></p>
       <strong th:if="${voted == entry.club()}">你已点赞</strong>
       <form
+        th:if="${phase == 'VOTING' && canVote && voted == entry.club()}"
+        action="/api/club-exhibition/vote/cancel"
+        method="post"
+        data-action
+        th:attr="data-confirm=${'取消给「' + entry.clubName() + '」的点赞？取消后可以重新点赞。'}"
+      >
+        <button type="submit">取消点赞</button>
+      </form>
+      <form
         th:if="${phase == 'VOTING' && canVote && voted == null}"
         action="/api/club-exhibition/vote"
         method="post"
         data-action
-        th:attr="data-confirm=${'确定为「' + entry.clubName() + '」点赞？每个学生账号只能为一份作品点赞，提交后不可更改。'}"
+        th:attr="data-confirm=${'确定为「' + entry.clubName() + '」点赞？每个学生账号同时只能保留一票，投票截止前可以取消后重新点赞。'}"
       >
         <input type="hidden" name="club" th:value="${entry.club()}" />
         <button type="submit">点赞</button>

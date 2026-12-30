@@ -419,6 +419,17 @@ public class ExhibitionController {
         return Map.of("ok", "true", "message", "点赞成功");
     }
 
+    /** 取消自己的点赞；投票截止前可以重新点赞。 */
+    @PostMapping(API + "/vote/cancel")
+    @ResponseBody
+    public Map<String, String> cancelVote(HttpServletRequest request) throws IOException {
+        var user = accounts.current(request);
+        workspace.mutation(request);
+        if (!student(user)) throw SchoolAccounts.error(403, "请使用学生账号点赞");
+        store.cancelVote(SchoolAccounts.key(user.getEmail()));
+        return Map.of("ok", "true", "message", "已取消点赞，可以重新点赞");
+    }
+
     @PostMapping(API + "/manage/vote/add")
     @ResponseBody
     public Map<String, String> addVote(@RequestParam int club, @RequestParam String studentNumber,

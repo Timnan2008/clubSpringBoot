@@ -320,6 +320,16 @@ public class ExhibitionStore {
         save(state);
     }
 
+    /**
+     * 学生取消自己已经投出的那一票；取消后在投票截止前可以重新点赞（仍然每次只能保留一票）。
+     */
+    synchronized void cancelVote(String account) throws IOException {
+        State state = read();
+        requireVotingAt(now());
+        if (state.votes().remove(account) == null) throw conflict("你还没有点赞");
+        save(state);
+    }
+
     synchronized void adjustVote(String operator, String account, int club, boolean add) throws IOException {
         State state = read();
         Instant time = now();
